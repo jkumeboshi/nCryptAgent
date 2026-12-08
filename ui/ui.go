@@ -76,6 +76,8 @@ func RunUI() {
 		}
 	}
 
+	installConfirmFunc(km, mkw)
+
 	err = km.Start()
 	if err != nil {
 		showErrorCustom(nil, "Unable to start KeyManager", fmt.Sprintf("%s", err))

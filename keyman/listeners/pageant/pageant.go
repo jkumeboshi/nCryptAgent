@@ -7,6 +7,7 @@ import (
 	"io"
 	"log"
 	"runtime"
+	"strconv"
 	"unsafe"
 )
 
@@ -24,6 +25,7 @@ var (
 	pGetMessage       = u32.NewProc("GetMessageW")
 
 	pGetWindowThreadProcessId = u32.NewProc("GetWindowThreadProcessId")
+	pGetProcessIdOfThread     = k32.NewProc("GetProcessIdOfThread")
 )
 
 const (
@@ -117,6 +119,36 @@ func (s *PageantWindow) AcceptCtx(ctx context.Context) (io.ReadWriteCloser, erro
 	case <-ctx.Done():
 		return nil, io.ErrClosedPipe
 	}
+}
+
+// processFromMapName extracts the process of the client from the name of the shared
+// memory ("PageantRequest" + hex thread id, as built by PuTTY). The name is chosen by the
+// client, so this is informative only.
+func processFromMapName(lpData uintptr, cbData uint32) uint32 {
+	const prefix = "PageantRequest"
+	if lpData == 0 || cbData < uint32(len(prefix))+1 || cbData > 64 {
+		return 0
+	}
+	h := [3]uintptr{lpData, uintptr(cbData), uintptr(cbData)}
+	name := string(*(*[]byte)(unsafe.Pointer(&h)))
+	for len(name) > 0 && name[len(name)-1] == 0 {
+		name = name[:len(name)-1]
+	}
+	if len(name) <= len(prefix) || name[:len(prefix)] != prefix {
+		return 0
+	}
+	tid, err := strconv.ParseUint(name[len(prefix):], 16, 32)
+	if err != nil || tid == 0 {
+		return 0
+	}
+	const threadQueryLimitedInformation = 0x0800
+	th, err := windows.OpenThread(threadQueryLimitedInformation, false, uint32(tid))
+	if err != nil {
+		return 0
+	}
+	defer windows.CloseHandle(th)
+	pid, _, _ := pGetProcessIdOfThread.Call(uintptr(th))
+	return uint32(pid)
 }
 
 // windowProcessID returns the process owning the window hwnd (the sender of WM_COPYDATA).
@@ -243,7 +275,12 @@ func (s *PageantWindow) wndProc(hWnd windows.Handle, message uint32, wParam, lPa
 	data := make([]byte, size)
 	copy(data, sharedMemoryArray[:size])
 	ch := make(chan response)
-	s.requestCh <- request{data, ch, windowProcessID(wParam)}
+	pid := windowProcessID(wParam)
+	if pid == 0 {
+		// PuTTY sends no sender window; its request name contains the id of its thread.
+		pid = processFromMapName(copyData.lpData, copyData.cbData)
+	}
+	s.requestCh <- request{data, ch, pid}
 	// wait for response
 	resp := <-ch
 	if resp.err == nil {
