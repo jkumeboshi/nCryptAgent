@@ -11,6 +11,7 @@ type GlobalConfView struct {
 	PinTimeoutEdit     *walk.LineEdit
 	NotificationsEdit  *walk.CheckBox
 	ConfirmTimeoutEdit *walk.LineEdit
+	EnterAllowsEdit    *walk.CheckBox
 }
 
 func NewGlobalConfView(parent walk.Container) (*GlobalConfView, error) {
@@ -73,8 +74,8 @@ func NewGlobalConfView(parent walk.Container) (*GlobalConfView, error) {
 	}
 	layout.SetRange(confirmLabel, walk.Rectangle{0, 2, 1, 1})
 	confirmLabel.SetTextAlignment(walk.AlignHNearVCenter)
-	confirmLabel.SetText("&Timeout richiesta conferma (s):")
-	confirmLabel.SetToolTipText("Secondi dopo i quali la finestra di conferma si chiude da sola e la firma viene rifiutata (1-600).")
+	confirmLabel.SetText("&Confirmation request timeout (s):")
+	confirmLabel.SetToolTipText("Seconds after which the confirmation window closes by itself and the signature is denied (1-600).")
 
 	if gcv.ConfirmTimeoutEdit, err = walk.NewLineEdit(gcv); err != nil {
 		return nil, err
@@ -82,6 +83,23 @@ func NewGlobalConfView(parent walk.Container) (*GlobalConfView, error) {
 	layout.SetRange(gcv.ConfirmTimeoutEdit, walk.Rectangle{1, 2, 1, 1})
 	gcv.ConfirmTimeoutEdit.SetText("30")
 	gcv.ConfirmTimeoutEdit.SetAlignment(walk.AlignHFarVFar)
+
+	//Setup the Enter key option of the confirmation window
+	enterLabel, err := walk.NewTextLabel(gcv)
+	if err != nil {
+		return nil, err
+	}
+	layout.SetRange(enterLabel, walk.Rectangle{0, 3, 1, 1})
+	enterLabel.SetTextAlignment(walk.AlignHNearVCenter)
+	enterLabel.SetText("&Enter allows once:")
+	enterLabel.SetToolTipText("When enabled, pressing Enter in the confirmation window allows the request once. Esc always denies. When disabled (default), Enter denies.")
+
+	if gcv.EnterAllowsEdit, err = walk.NewCheckBox(gcv); err != nil {
+		return nil, err
+	}
+	layout.SetRange(gcv.EnterAllowsEdit, walk.Rectangle{1, 3, 1, 1})
+	gcv.EnterAllowsEdit.SetChecked(false)
+	gcv.EnterAllowsEdit.SetAlignment(walk.AlignHFarVFar)
 
 	if err := walk.InitWrapperWindow(gcv); err != nil {
 		return nil, err

@@ -118,11 +118,12 @@ func (cp *ConfPage) onSaveConfigClicked() {
 
 	confirmTimeout, err := strconv.Atoi(cp.confPageView.globalConfView.ConfirmTimeoutEdit.Text())
 	if err != nil || confirmTimeout < 1 || confirmTimeout > keyman.MaxConfirmRequestTimeout {
-		showError(fmt.Errorf("Timeout richiesta conferma non valido \"%s\": inserisci da 1 a %d secondi", cp.confPageView.globalConfView.ConfirmTimeoutEdit.Text(), keyman.MaxConfirmRequestTimeout), cp.Form())
+		showError(fmt.Errorf("Invalid confirmation request timeout '%s': enter 1 to %d seconds", cp.confPageView.globalConfView.ConfirmTimeoutEdit.Text(), keyman.MaxConfirmRequestTimeout), cp.Form())
 	} else {
 		cp.keyManager.SetConfirmRequestTimeout(confirmTimeout)
 	}
 
+	cp.keyManager.SetConfirmEnterAllows(cp.confPageView.globalConfView.EnterAllowsEdit.Checked())
 	cp.keyManager.SetNotificationsEnabled(cp.confPageView.globalConfView.NotificationsEdit.Checked())
 	cp.keyManager.EnableListener(listeners.TYPE_PAGEANT, cp.confPageView.pageantConfView.ListenerEnabled.Checked())
 	cp.keyManager.EnableListener(listeners.TYPE_NAMED_PIPE, cp.confPageView.namedPipeConfView.ListenerEnabled.Checked())
@@ -151,6 +152,7 @@ func (cp *ConfPage) onTabSelected() {
 		cp.confPageView.vsockConfView.ListenerEnabled.SetChecked(cp.keyManager.GetListenerEnabled(listeners.TYPE_VSOCK))
 		cp.confPageView.cygwinConfView.ListenerEnabled.SetChecked(cp.keyManager.GetListenerEnabled(listeners.TYPE_CYGWIN))
 		cp.confPageView.globalConfView.PinTimeoutEdit.SetText(strconv.Itoa(cp.keyManager.GetPinTimeout()))
+		cp.confPageView.globalConfView.EnterAllowsEdit.SetChecked(cp.keyManager.ConfirmEnterAllows())
 		cp.confPageView.globalConfView.ConfirmTimeoutEdit.SetText(strconv.Itoa(cp.keyManager.ConfirmRequestTimeout()))
 	}
 }

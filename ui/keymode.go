@@ -46,9 +46,9 @@ func newKeyModeView(parent walk.Container, km *keyman.KeyManager, disposables *w
 		return nil, err
 	}
 	disposables.Add(label1)
-	label1.SetText("Utilizzo:")
+	label1.SetText("Usage:")
 	label1.SetTextAlignment(walk.AlignHFarVNear)
-	label1.SetToolTipText("Come viene usata la chiave quando un programma chiede una firma.")
+	label1.SetToolTipText("How the key is used when a program asks for a signature.")
 
 	row1, err := walk.NewComposite(parent)
 	if err != nil {
@@ -67,8 +67,8 @@ func newKeyModeView(parent walk.Container, km *keyman.KeyManager, disposables *w
 	if err != nil {
 		return nil, err
 	}
-	validityLabel.SetText("Validità:")
-	validityLabel.SetToolTipText(fmt.Sprintf("Secondi in cui una conferma resta valida senza richiedere altre conferme (0 = chiedi a ogni firma, massimo %d). Parte dalla conferma e non si rinnova con l'uso.", maxConfirmValidity))
+	validityLabel.SetText("Validity:")
+	validityLabel.SetToolTipText(fmt.Sprintf("Seconds a confirmation stays valid without asking again (0 = ask on every signature, maximum %d). It starts at the confirmation and is not renewed by use.", maxConfirmValidity))
 	if v.validity, err = walk.NewLineEdit(row1); err != nil {
 		return nil, err
 	}
@@ -76,7 +76,7 @@ func newKeyModeView(parent walk.Container, km *keyman.KeyManager, disposables *w
 	if v.saveButton, err = walk.NewPushButton(row1); err != nil {
 		return nil, err
 	}
-	v.saveButton.SetText("Salva")
+	v.saveButton.SetText("Save")
 	v.saveButton.SetMinMaxSize(walk.Size{Width: 55}, walk.Size{Width: 55})
 	walk.NewHSpacer(row1)
 
@@ -86,7 +86,7 @@ func newKeyModeView(parent walk.Container, km *keyman.KeyManager, disposables *w
 		return nil, err
 	}
 	disposables.Add(label2)
-	label2.SetText("Conferma:")
+	label2.SetText("Confirmation:")
 	label2.SetTextAlignment(walk.AlignHFarVNear)
 
 	row2, err := walk.NewComposite(parent)
@@ -109,9 +109,9 @@ func newKeyModeView(parent walk.Container, km *keyman.KeyManager, disposables *w
 	if v.revokeButton, err = walk.NewPushButton(row2); err != nil {
 		return nil, err
 	}
-	v.revokeButton.SetText("Revoca ora")
+	v.revokeButton.SetText("Revoke now")
 	v.revokeButton.SetMinMaxSize(walk.Size{Width: 80}, walk.Size{Width: 80})
-	v.revokeButton.SetToolTipText("Annulla subito la conferma ancora valida: il prossimo uso chiederà di nuovo.")
+	v.revokeButton.SetToolTipText("Cancel the confirmation that is still valid: the next use will ask again.")
 
 	v.combo.CurrentIndexChanged().Attach(v.onModeChanged)
 	v.saveButton.Clicked().Attach(v.onSave)
@@ -134,10 +134,10 @@ func (v *keyModeView) apply(k *keyman.Key) {
 	var items []string
 	v.modes = v.modes[:0]
 	if k.NoPinKey() {
-		items = []string{"Libero (nessuna richiesta)", "Conferma a ogni uso"}
+		items = []string{"Free (no prompt)", "Confirm on every use"}
 		v.modes = append(v.modes, keyman.ModeFree, keyman.ModeConfirm)
 	} else {
-		items = []string{"PIN / token (come prima)", "Conferma + PIN"}
+		items = []string{"PIN / token (as before)", "Confirm + PIN"}
 		v.modes = append(v.modes, keyman.ModePin, keyman.ModeConfirm)
 	}
 	v.combo.SetModel(items)
@@ -172,7 +172,7 @@ func (v *keyModeView) onSave() {
 	if v.selectedMode() == keyman.ModeConfirm {
 		n, err := strconv.Atoi(v.validity.Text())
 		if err != nil || n < 0 || n > maxConfirmValidity {
-			showError(fmt.Errorf("Validità non valida \"%s\": inserisci un numero di secondi da 0 a %d", v.validity.Text(), maxConfirmValidity), v.combo.Form())
+			showError(fmt.Errorf("Invalid validity '%s': enter a number of seconds from 0 to %d", v.validity.Text(), maxConfirmValidity), v.combo.Form())
 			return
 		}
 		validity = n
@@ -211,14 +211,14 @@ func (v *keyModeView) refresh() {
 	revoke := false
 	switch {
 	case v.key.Mode() != keyman.ModeConfirm:
-		text = "Nessuna conferma richiesta"
+		text = "No confirmation required"
 	case v.key.ConfirmRemaining() > 0:
-		text = fmt.Sprintf("Consentita ancora %s", formatRemaining(v.key.ConfirmRemaining()))
+		text = fmt.Sprintf("Allowed for another %s", formatRemaining(v.key.ConfirmRemaining()))
 		revoke = true
 	case v.key.ConfirmValiditySeconds() == 0:
-		text = "Chiede conferma a ogni firma"
+		text = "Asks on every signature"
 	default:
-		text = "Nessuna conferma attiva"
+		text = "No active confirmation"
 	}
 	if v.status.Text() != text {
 		v.status.SetText(text)

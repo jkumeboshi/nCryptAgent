@@ -17,7 +17,7 @@ import (
 	"ncryptagent/keyman"
 )
 
-// Delay before "Consenti" becomes clickable, so a click or Enter aimed at another window
+// Delay before the allow buttons become clickable, so a click or Enter aimed at another window
 // at the moment this one appears cannot allow anything.
 const allowEnableDelay = 500 * time.Millisecond
 
@@ -73,7 +73,7 @@ func installConfirmFunc(km *keyman.KeyManager, mkw *ManageKeysWindow) {
 }
 
 // showConfirm is called from listener goroutines: it opens the window on the UI thread and
-// waits for the answer. Anything that is not an explicit "Consenti" is a refusal.
+// waits for the answer. Anything that is not an explicit allow is a refusal.
 func showConfirm(mkw *ManageKeysWindow, req keyman.ConfirmRequest) keyman.ConfirmResult {
 	resCh := make(chan keyman.ConfirmResult, 1)
 	var abandoned int32
@@ -116,7 +116,7 @@ func runConfirmDialog(mkw *ManageKeysWindow, req keyman.ConfirmRequest) keyman.C
 		countdown     *walk.Label
 	)
 
-	client := "non disponibile"
+	client := "not available"
 	clientPath := ""
 	if req.Conn.PID != 0 {
 		client = fmt.Sprintf("PID %d", req.Conn.PID)
@@ -127,47 +127,55 @@ func runConfirmDialog(mkw *ManageKeysWindow, req keyman.ConfirmRequest) keyman.C
 	}
 	source := req.Conn.Listener
 	if source == "" {
-		source = "sconosciuta"
+		source = "unknown"
 	}
 
 	timedText, timedButtonText := "", ""
-	validityText := "\"Consenti una volta\" vale solo per questa richiesta."
+	validityText := "'Allow once' applies to this request only."
 	if req.Validity > 0 {
-		timedText = "Consenti per " + formatDuration(req.Validity)
-		timedButtonText = "Consenti &per " + formatDuration(req.Validity) // Alt+P
-		validityText = fmt.Sprintf("\"Consenti una volta\" vale solo per questa richiesta. \"%s\" permette altre firme con questa chiave, senza chiedere di nuovo, per %s.", timedText, formatDuration(req.Validity))
+		timedText = "Allow for " + formatDuration(req.Validity)
+		timedButtonText = "Allow &for " + formatDuration(req.Validity) // Alt+F
+		validityText = fmt.Sprintf("'Allow once' applies to this request only. '%s' allows further signatures with this key, without asking again, for %s.", timedText, formatDuration(req.Validity))
 	}
 
 	rows := []Widget{
-		Label{Text: "Chiave:"}, Label{Text: req.KeyName},
-		Label{Text: "Impronta:"}, LineEdit{Text: req.Fingerprint, ReadOnly: true},
-		Label{Text: "Ora:"}, Label{Text: req.Time.Format("15:04:05")},
-		Label{Text: "Origine:"}, Label{Text: source},
-		Label{Text: "Programma:"}, Label{Text: client},
+		Label{Text: "Key:"}, Label{Text: req.KeyName},
+		Label{Text: "Fingerprint:"}, LineEdit{Text: req.Fingerprint, ReadOnly: true},
+		Label{Text: "Time:"}, Label{Text: req.Time.Format("15:04:05")},
+		Label{Text: "Source:"}, Label{Text: source},
+		Label{Text: "Program:"}, Label{Text: client},
 	}
 	if clientPath != "" {
-		rows = append(rows, Label{Text: "Percorso:"}, Label{Text: clientPath})
+		rows = append(rows, Label{Text: "Path:"}, Label{Text: clientPath})
+	}
+
+	defaultBtn := &denyBtn
+	hint := "Enter or Esc: deny"
+	if req.EnterAllows {
+		defaultBtn = &allowBtn
+		hint = "Enter: allow once - Esc: deny"
 	}
 
 	err := Dialog{
 		AssignTo:      &dlg,
-		Title:         "nCryptAgent - Richiesta di firma",
+		Title:         "nCryptAgent - Signature request",
 		MinSize:       Size{Width: 520},
 		Layout:        VBox{},
-		DefaultButton: &denyBtn, // Enter = refuse
-		CancelButton:  &denyBtn, // Esc = refuse
+		DefaultButton: defaultBtn, // Enter: deny, or allow once if the user enabled it
+		CancelButton:  &denyBtn,   // Esc = refuse
 		Children: []Widget{
-			Label{Text: "Un programma chiede di usare questa chiave per firmare.", Font: Font{PointSize: 10, Bold: true}},
+			Label{Text: "A program is asking to sign with this key.", Font: Font{PointSize: 10, Bold: true}},
 			Composite{Layout: Grid{Columns: 2}, Children: rows},
 			Label{Text: validityText, MinSize: Size{Width: 480}},
 			Label{AssignTo: &countdown},
+			Label{Text: hint},
 			Composite{
 				Layout: HBox{MarginsZero: true},
 				Children: []Widget{
 					HSpacer{},
 					PushButton{
 						AssignTo: &allowBtn,
-						Text:     "Consenti &una volta",
+						Text:     "Allow &once",
 						Enabled:  false,
 						OnClicked: func() {
 							result = keyman.ConfirmAllow
@@ -186,7 +194,7 @@ func runConfirmDialog(mkw *ManageKeysWindow, req keyman.ConfirmRequest) keyman.C
 					},
 					PushButton{
 						AssignTo: &denyBtn,
-						Text:     "Ri&fiuta",
+						Text:     "&Deny",
 						OnClicked: func() {
 							result = keyman.ConfirmDeny
 							dlg.Close(walk.DlgCmdCancel)
@@ -228,7 +236,7 @@ func runConfirmDialog(mkw *ManageKeysWindow, req keyman.ConfirmRequest) keyman.C
 			dlg.Close(walk.DlgCmdCancel)
 			return
 		}
-		countdown.SetText(fmt.Sprintf("Rifiuto automatico tra %d s", int(left.Round(time.Second)/time.Second)))
+		countdown.SetText(fmt.Sprintf("Automatic denial in %d s", int(left.Round(time.Second)/time.Second)))
 	}
 	update()
 

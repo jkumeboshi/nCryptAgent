@@ -176,3 +176,16 @@ func TestSetModeRules(t *testing.T) {
 		t.Errorf("confirm: %v", err)
 	}
 }
+
+func TestEnterAllowsOptionIsPassedToTheWindow(t *testing.T) {
+	for _, enabled := range []bool{false, true} {
+		km, k := newTestKM(&KeyConfig{NoPin: true, Mode: ModeConfirm})
+		km.SetConfirmEnterAllows(enabled)
+		var got bool
+		km.SetConfirmFunc(func(r ConfirmRequest) ConfirmResult { got = r.EnterAllows; return ConfirmDeny })
+		km.authorize(k, ConnInfo{})
+		if got != enabled {
+			t.Fatalf("option %v reached the window as %v", enabled, got)
+		}
+	}
+}

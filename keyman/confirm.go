@@ -1,4 +1,4 @@
-// Modifications Copyright 2026: per-key confirmation on sign (see MODIFICHE.md).
+// Modifications Copyright 2026: per-key confirmation on sign (see CHANGES.md).
 
 package keyman
 
@@ -51,11 +51,11 @@ type ConfirmResult int
 
 const (
 	ConfirmDeny ConfirmResult = iota
-	// ConfirmAllow allows this request only ("Consenti una volta").
+	// ConfirmAllow allows this request only ("Allow once").
 	ConfirmAllow
 	ConfirmTimedOut
 	// ConfirmAllowTimed allows this request and starts the validity period of the key
-	// ("Consenti per N secondi"). Only valid when the request had a validity.
+	// ("Allow for N s"). Only valid when the request had a validity.
 	ConfirmAllowTimed
 )
 
@@ -66,6 +66,7 @@ type ConfirmRequest struct {
 	Time        time.Time
 	Conn        ConnInfo
 	Timeout     time.Duration // 0 = none
+	EnterAllows bool          // Enter in the window allows once (otherwise Enter denies)
 	Validity    time.Duration // length of the "allow for N seconds" choice; 0 = that choice is not offered
 }
 
@@ -185,6 +186,11 @@ func (km *KeyManager) ConfirmRequestTimeout() int {
 	return t
 }
 
+// ConfirmEnterAllows reports whether Enter allows once in the confirmation window.
+func (km *KeyManager) ConfirmEnterAllows() bool { return km.config.ConfirmEnterAllows }
+
+func (km *KeyManager) SetConfirmEnterAllows(v bool) { km.config.ConfirmEnterAllows = v }
+
 func (km *KeyManager) SetConfirmRequestTimeout(seconds int) {
 	km.config.ConfirmRequestTimeout = seconds
 }
@@ -219,6 +225,7 @@ func (km *KeyManager) authorize(k *Key, info ConnInfo) error {
 		Conn:        info,
 		Timeout:     time.Duration(km.ConfirmRequestTimeout()) * time.Second,
 		Validity:    validity,
+		EnterAllows: km.ConfirmEnterAllows(),
 	}) {
 	case ConfirmAllow:
 		return nil

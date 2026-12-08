@@ -103,11 +103,11 @@ func (kma *KeyManagerAgent) signWithFlags(info ConnInfo, key ssh.PublicKey, data
 				log.Printf("SSH Sign with %s NOT AUTHORIZED (%s, pid %d): %v", k.Name, info.Listener, info.PID, err)
 				switch err {
 				case ErrConfirmTimeout:
-					kma.notifyConfirm("Firma scaduta", fmt.Sprintf("Nessuna risposta: firma con \"%s\" non eseguita", k.Name), 100)
+					kma.notifyConfirm("Signature expired", fmt.Sprintf("No answer: signature with key '%s' not made", k.Name), 100)
 				case ErrConfirmDenied:
-					kma.notifyConfirm("Firma rifiutata", fmt.Sprintf("Firma con \"%s\" rifiutata", k.Name), 100)
+					kma.notifyConfirm("Signature denied", fmt.Sprintf("Signature with key '%s' denied", k.Name), 100)
 				default:
-					kma.notifyConfirm("Firma non eseguita", fmt.Sprintf("Firma con \"%s\": %v", k.Name, err), 100)
+					kma.notifyConfirm("Signature not made", fmt.Sprintf("Signature with key '%s': %v", k.Name, err), 100)
 				}
 				return nil, err
 			}

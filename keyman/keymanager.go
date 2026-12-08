@@ -100,6 +100,8 @@ type KeyManagerConfig struct {
 
 	// Seconds after which an unanswered confirmation window is closed and refused (0 = default).
 	ConfirmRequestTimeout int `json:"confirmRequestTimeout,omitempty"`
+	// Enter in the confirmation window allows the request once (default: Enter denies).
+	ConfirmEnterAllows bool `json:"confirmEnterAllows,omitempty"`
 }
 
 type Key struct {

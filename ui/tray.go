@@ -60,7 +60,7 @@ func (tray *Tray) setup() error {
 		defawlt   bool
 	}{
 		{label: fmt.Sprintf("&Manage keys…"), handler: tray.onManageKeys, enabled: true, defawlt: true},
-		{label: "&Revoca tutte le conferme", handler: tray.onRevokeAll, enabled: true},
+		{label: "&Revoke all confirmations", handler: tray.onRevokeAll, enabled: true},
 		{separator: true},
 		{label: fmt.Sprintf("&About nCryptAgent…"), handler: tray.onAbout, enabled: true},
 		{label: fmt.Sprintf("E&xit"), handler: onQuit, enabled: true},
@@ -106,7 +106,7 @@ func (tray *Tray) updateToolTip() {
 	text := "nCryptAgent - Running"
 	for _, k := range tray.mtw.keyManager.KeysList() {
 		if rem := k.ConfirmRemaining(); rem > 0 {
-			text += fmt.Sprintf("\n%s: consentita %s", k.Name, formatRemaining(rem))
+			text += fmt.Sprintf("\n%s: allowed %s", k.Name, formatRemaining(rem))
 		}
 	}
 	if len(text) > 120 {
