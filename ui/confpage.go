@@ -157,6 +157,22 @@ func NewConfPage(keyManager *keyman.KeyManager) (*ConfPage, error) {
 	return cp, nil
 }
 
+// askLeave is called when the user leaves the tab with unsaved changes. It returns true if
+// leaving is allowed (changes saved or discarded), false if the user cancelled.
+func (cp *ConfPage) askLeave() bool {
+	switch walk.MsgBox(cp.Form(), "nCryptAgent - Unsaved changes",
+		"The Config tab has unsaved changes."+crlf+crlf+"Yes = save them"+crlf+"No = discard them (revert)"+crlf+"Cancel = go back to Config",
+		walk.MsgBoxYesNoCancel|walk.MsgBoxIconQuestion) {
+	case walk.DlgCmdYes:
+		cp.save()
+		return !cp.dirty // an invalid value keeps us here
+	case walk.DlgCmdNo:
+		cp.load(true)
+		return true
+	}
+	return false
+}
+
 func (cp *ConfPage) markDirty() {
 	if cp.loading || cp.saveBtn == nil {
 		return

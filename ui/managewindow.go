@@ -109,6 +109,26 @@ func NewManageKeysWindow(keyManager *keyman.KeyManager) (*ManageKeysWindow, erro
 	}
 	mkw.tabs.Pages().Add(mkw.confPage.TabPage)
 
+	// Leaving the Config tab with unsaved changes: ask Save / Revert / Cancel.
+	prevTab, switching := mkw.tabs.CurrentIndex(), false
+	mkw.tabs.CurrentIndexChanged().Attach(func() {
+		cur := mkw.tabs.CurrentIndex()
+		if switching {
+			return
+		}
+		if prevTab == 1 && cur != 1 && mkw.confPage.dirty {
+			switching = true
+			mkw.tabs.SetCurrentIndex(1) // stay on Config until the user decides
+			if mkw.confPage.askLeave() {
+				mkw.tabs.SetCurrentIndex(cur)
+				prevTab = cur
+			}
+			switching = false
+			return
+		}
+		prevTab = cur
+	})
+
 	systemMenu := win.GetSystemMenu(mkw.Handle(), false)
 	if systemMenu != 0 {
 		win.InsertMenuItem(systemMenu, 0, true, &win.MENUITEMINFO{
