@@ -24,6 +24,9 @@ import (
 var noTrayAvailable = false
 
 func RunUI() {
+	if !ensureSingleInstance() {
+		return
+	}
 	runtime.LockOSThread()
 	windows.SetProcessPriorityBoost(windows.CurrentProcess(), false)
 	defer func() {

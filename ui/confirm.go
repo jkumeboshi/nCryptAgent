@@ -5,6 +5,7 @@ package ui
 import (
 	"fmt"
 	"path/filepath"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -28,6 +29,7 @@ var (
 	procIsWindow            = user32.NewProc("IsWindow")
 	procKeybdEvent          = user32.NewProc("keybd_event")
 	procSwitchToThisWindow  = user32.NewProc("SwitchToThisWindow")
+	procMonitorFromPoint    = user32.NewProc("MonitorFromPoint")
 	confirmDialogInProgress int32
 )
 
@@ -212,8 +214,15 @@ func runConfirmDialog(mkw *ManageKeysWindow, req keyman.ConfirmRequest) keyman.C
 	// Always on top and in front.
 	win.SetWindowLong(dlg.Handle(), win.GWL_EXSTYLE, win.GetWindowLong(dlg.Handle(), win.GWL_EXSTYLE)|win.WS_EX_TOPMOST)
 	dlg.Starting().Attach(func() {
+		centerOnActiveMonitor(dlg.Handle(), win.GetForegroundWindow())
 		forceForeground(dlg.Handle(), true)
+		denyBtn.SetFocus() // safe initial focus; moved to "allow once" below if the user chose so
 	})
+
+	// Enter presses the button that has the focus (the dialog manager of the toolkit only
+	// knows the default button).
+	removeHook := installEnterHook(dlg.Handle(), allowBtn, allowTimedBtn, denyBtn)
+	defer removeHook()
 
 	done := make(chan struct{})
 	deadline := time.Now().Add(req.Timeout)
@@ -256,6 +265,9 @@ func runConfirmDialog(mkw *ManageKeysWindow, req keyman.ConfirmRequest) keyman.C
 					default:
 						allowBtn.SetEnabled(true)
 						allowTimedBtn.SetEnabled(true)
+						if req.EnterAllows && denyBtn.Focused() {
+							allowBtn.SetFocus() // Enter option on: the focus starts on "allow once"
+						}
 					}
 				})
 			case <-tick.C:
@@ -349,4 +361,88 @@ func forceForeground(hwnd win.HWND, topmost bool) {
 		fi.cbSize = uint32(unsafe.Sizeof(fi))
 		procFlashWindowEx.Call(uintptr(unsafe.Pointer(&fi)))
 	}
+}
+
+var (
+	procSetWindowsHookEx    = user32.NewProc("SetWindowsHookExW")
+	procUnhookWindowsHookEx = user32.NewProc("UnhookWindowsHookEx")
+	procCallNextHookEx      = user32.NewProc("CallNextHookEx")
+
+	enterHookOnce sync.Once
+	enterHookProc uintptr
+	enterTarget   struct {
+		dlg     win.HWND
+		buttons []*walk.PushButton
+	}
+)
+
+const (
+	whGetMessage = 3
+	pmRemove     = 1
+	wmNull       = 0
+)
+
+// installEnterHook makes Enter press the focused button of the dialog. The hook runs on the
+// UI thread (the thread of the dialog) and is removed by the returned function.
+func installEnterHook(dlg win.HWND, buttons ...*walk.PushButton) (remove func()) {
+	enterHookOnce.Do(func() {
+		enterHookProc = syscall.NewCallback(func(code, wParam, lParam uintptr) uintptr {
+			if int32(code) >= 0 && wParam == pmRemove && lParam != 0 {
+				m := (*win.MSG)(unsafe.Pointer(lParam))
+				if m.Message == win.WM_KEYDOWN && m.WParam == win.VK_RETURN && enterTarget.dlg != 0 &&
+					win.GetAncestor(m.HWnd, win.GA_ROOT) == enterTarget.dlg {
+					focus := win.GetFocus()
+					for _, b := range enterTarget.buttons {
+						if b.Handle() == focus && b.Enabled() && b.Visible() {
+							win.PostMessage(focus, win.BM_CLICK, 0, 0)
+							m.Message = wmNull // the dialog manager must not see this Enter
+							break
+						}
+					}
+				}
+			}
+			r, _, _ := procCallNextHookEx.Call(0, code, wParam, lParam)
+			return r
+		})
+	})
+
+	enterTarget.dlg = dlg
+	enterTarget.buttons = buttons
+	h, _, _ := procSetWindowsHookEx.Call(whGetMessage, enterHookProc, 0, uintptr(win.GetCurrentThreadId()))
+	return func() {
+		enterTarget.dlg = 0
+		enterTarget.buttons = nil
+		if h != 0 {
+			procUnhookWindowsHookEx.Call(h)
+		}
+	}
+}
+
+// centerOnActiveMonitor centers hwnd in the work area of the monitor where the user is
+// working: the one of the window that has the focus (ref), or of the mouse pointer.
+func centerOnActiveMonitor(hwnd, ref win.HWND) {
+	var mon win.HMONITOR
+	if ref != 0 && ref != hwnd {
+		mon = win.MonitorFromWindow(ref, win.MONITOR_DEFAULTTONEAREST)
+	}
+	if mon == 0 {
+		var pt win.POINT
+		win.GetCursorPos(&pt)
+		packed := uint64(uint32(pt.X)) | uint64(uint32(pt.Y))<<32
+		m, _, _ := procMonitorFromPoint.Call(uintptr(packed), win.MONITOR_DEFAULTTONEAREST)
+		mon = win.HMONITOR(m)
+	}
+	var mi win.MONITORINFO
+	mi.CbSize = uint32(unsafe.Sizeof(mi))
+	if mon == 0 || !win.GetMonitorInfo(mon, &mi) {
+		return
+	}
+	var r win.RECT
+	if !win.GetWindowRect(hwnd, &r) {
+		return
+	}
+	w, h := r.Right-r.Left, r.Bottom-r.Top
+	x := mi.RcWork.Left + (mi.RcWork.Right-mi.RcWork.Left-w)/2
+	y := mi.RcWork.Top + (mi.RcWork.Bottom-mi.RcWork.Top-h)/2
+	win.SetWindowPos(hwnd, 0, x, y, 0, 0, win.SWP_NOSIZE|win.SWP_NOZORDER|win.SWP_NOACTIVATE)
 }

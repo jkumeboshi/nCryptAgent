@@ -140,6 +140,15 @@ func (mkw *ManageKeysWindow) WndProc(hwnd win.HWND, msg uint32, wParam, lParam u
 		if lParam == win.ENDSESSION_CLOSEAPP && wParam == 1 {
 			walk.App().Exit(198)
 		}
+	case raiseMsg:
+		// Sent by a second instance of the program: show this window.
+		if win.IsIconic(hwnd) {
+			win.ShowWindow(hwnd, win.SW_RESTORE)
+		} else {
+			win.ShowWindow(hwnd, win.SW_SHOW)
+		}
+		forceForeground(hwnd, false)
+		return 0
 	case win.WM_SYSCOMMAND:
 		if wParam == aboutNCryptAgentCmd {
 			onAbout(mkw)

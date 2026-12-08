@@ -15,9 +15,9 @@ Every key now has a **usage mode**:
 Existing keys **do not change**: without the `mode` field, a key without a PIN is free and a key with a PIN uses the PIN.
 
 ### Confirmation window
-- Always on top (topmost); shows the key, SHA256 fingerprint, time, source (Pageant, ...) and client program (name and PID).
+- Opens centered on the monitor where you are working, always on top (topmost); shows the key, SHA256 fingerprint, time, source (Pageant, ...) and client program (name and PID).
 - **Allow once** applies to this request only. **Allow for N s** allows it and starts the validity period (N = the validity set on the key); it is shown only if the validity is > 0.
-- **Deny** is the default button: **Enter** denies, unless you enable the "Enter allows once" option in the Config tab (then Enter allows once; the default is off). **Esc** and the X always deny. The allow buttons become active after half a second, so a stray click or key press cannot allow anything.
+- **Keyboard**: Enter presses the button that has the focus (Space too); Tab / Shift+Tab move the focus. The focus starts on **Deny**, so Enter denies; if you enable the "Enter allows once" option in the Config tab (default off) it starts on **Allow once** instead. If the focus is on the fingerprint field, Enter presses the default button (Deny, or Allow once with the option). **Esc** and the X always deny. The allow buttons become active after half a second, so a stray click or key press cannot allow anything; the focus moves to Allow once only after that.
 - **Shortcuts** (Alt, so they cannot be pressed by accident): **Alt+O** allow once, **Alt+F** allow for N s, **Alt+D** deny.
 - Countdown: when the **request timeout** expires the window closes and the signature is denied.
 - One window at a time: queued requests wait for their turn.
@@ -29,6 +29,9 @@ Existing keys **do not change**: without the `mode` field, a key without a PIN i
 - **Manual revoke**: "Revoke now" button on the key page, or "Revoke all confirmations" in the tray icon menu.
 - Visible: in the list (🔒 confirmation required, 🔓 with the time left), on the key page ("Allowed for another 0:18") and in the tray icon tooltip.
 - Default 0 = ask on every signature. Maximum 3600 s. A long validity means that, for that time, whoever controls the server can use the key without further prompts: for `sudo` a short value is better.
+
+## Single instance
+Only one instance runs. Starting the program again does nothing except showing the window of the running one.
 
 ## How to enable
 Key page → **Usage** row → "Confirm on every use", then **Validity** in seconds (0 = on every signature) → **Save**.
