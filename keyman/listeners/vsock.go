@@ -137,7 +137,7 @@ func (s *vSockWorker) Run() {
 			return
 		}
 		go func() {
-			agent.ServeAgent(s.sshagent, conn)
+			agent.ServeAgent(AgentFor(s.sshagent, "WSL (vsock)", 0), conn)
 		}()
 	}
 }
@@ -250,7 +250,7 @@ func (s *VSock) Run(ctx context.Context, sshagent agent.Agent) error {
 		}
 		wg.Add(1)
 		go func() {
-			err := agent.ServeAgent(sshagent, conn)
+			err := agent.ServeAgent(AgentFor(sshagent, "WSL (named pipe)", 0), conn)
 			if err != nil && err != io.EOF {
 				log.Println(err.Error())
 			}

@@ -29,6 +29,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 	"syscall"
 	"unsafe"
 )
@@ -80,6 +81,11 @@ type KeyConfig struct {
 	Length         int    `json:"length,omitempty"`
 	VerifyRequired bool   `json:"verifyRequired,omitempty"`
 	NoPin          bool   `json:"noPin,omitempty"`
+
+	// Usage mode: "free", "confirm" or "pin". Empty = derived from NoPin (old configs).
+	Mode string `json:"mode,omitempty"`
+	// In confirm mode: seconds an allowed confirmation stays valid (0 = ask every time).
+	ConfirmValidity int `json:"confirmValidity,omitempty"`
 }
 
 type KeyManagerConfig struct {
@@ -91,6 +97,9 @@ type KeyManagerConfig struct {
 	CygwinEnabled        bool         `json:"cygwin"`
 	DisableNotifications bool         `json:"disableNotifications,omitempty"`
 	USBEvents            bool         `json:"usbEvents,omitempty"`
+
+	// Seconds after which an unanswered confirmation window is closed and refused (0 = default).
+	ConfirmRequestTimeout int `json:"confirmRequestTimeout,omitempty"`
 }
 
 type Key struct {
@@ -110,6 +119,9 @@ type Key struct {
 	handle uintptr
 	signer *crypto.Signer
 	hwnd   uintptr
+
+	confirmMu    sync.Mutex // protects confirmUntil
+	confirmUntil time.Time
 
 	focusData struct {
 		victimHWND win.HWND
@@ -487,6 +499,8 @@ type KeyManager struct {
 	pageantListener   *listeners.Pageant
 	sshAgent          KeyManagerAgent
 	notifyChan        chan NotifyMsg
+	confirmFn         ConfirmFunc
+	confirmMu         sync.Mutex // serializes confirmation windows
 }
 
 func NewKeyManager(configPath string) (*KeyManager, error) {

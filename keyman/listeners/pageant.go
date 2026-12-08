@@ -63,7 +63,11 @@ func (p *Pageant) Run(ctx context.Context, sshagent agent.Agent) error {
 		go func() {
 			log.Println("Handling agent connection")
 			defer conn.Close()
-			err := agent.ServeAgent(sshagent, conn)
+			var pid uint32
+			if c, ok := conn.(interface{ ClientPID() uint32 }); ok {
+				pid = c.ClientPID()
+			}
+			err := agent.ServeAgent(AgentFor(sshagent, "Pageant", pid), conn)
 			if err != nil && err != io.EOF {
 				log.Println(err.Error())
 			}

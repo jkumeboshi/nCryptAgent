@@ -22,6 +22,8 @@ var (
 	pDispatchMessage  = u32.NewProc("DispatchMessageW")
 	pTranslateMessage = u32.NewProc("TranslateMessage")
 	pGetMessage       = u32.NewProc("GetMessageW")
+
+	pGetWindowThreadProcessId = u32.NewProc("GetWindowThreadProcessId")
 )
 
 const (
@@ -35,6 +37,7 @@ const (
 type request struct {
 	data     []byte
 	response chan response
+	pid      uint32 // process id of the client, 0 if unknown
 }
 
 type response struct {
@@ -114,6 +117,16 @@ func (s *PageantWindow) AcceptCtx(ctx context.Context) (io.ReadWriteCloser, erro
 	case <-ctx.Done():
 		return nil, io.ErrClosedPipe
 	}
+}
+
+// windowProcessID returns the process owning the window hwnd (the sender of WM_COPYDATA).
+func windowProcessID(hwnd uintptr) uint32 {
+	if hwnd == 0 {
+		return 0
+	}
+	var pid uint32
+	pGetWindowThreadProcessId.Call(hwnd, uintptr(unsafe.Pointer(&pid)))
+	return pid
 }
 
 func (s *PageantWindow) Close() {
@@ -230,7 +243,7 @@ func (s *PageantWindow) wndProc(hWnd windows.Handle, message uint32, wParam, lPa
 	data := make([]byte, size)
 	copy(data, sharedMemoryArray[:size])
 	ch := make(chan response)
-	s.requestCh <- request{data, ch}
+	s.requestCh <- request{data, ch, windowProcessID(wParam)}
 	// wait for response
 	resp := <-ch
 	if resp.err == nil {

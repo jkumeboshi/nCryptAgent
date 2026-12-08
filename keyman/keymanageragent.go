@@ -55,6 +55,41 @@ func (kma *KeyManagerAgent) Sign(key ssh.PublicKey, data []byte) (*ssh.Signature
 }
 
 func (kma *KeyManagerAgent) SignWithFlags(key ssh.PublicKey, data []byte, flags agent.SignatureFlags) (*ssh.Signature, error) {
+	return kma.signWithFlags(ConnInfo{}, key, data, flags)
+}
+
+// ForConn returns an agent that knows which connection a request comes from, so the
+// confirmation window can show it. Used by the listeners for every new connection.
+func (kma *KeyManagerAgent) ForConn(listener string, pid uint32) agent.Agent {
+	return &connAgent{KeyManagerAgent: kma, info: ConnInfo{Listener: listener, PID: pid}}
+}
+
+type connAgent struct {
+	*KeyManagerAgent
+	info ConnInfo
+}
+
+func (c *connAgent) Sign(key ssh.PublicKey, data []byte) (*ssh.Signature, error) {
+	return c.signWithFlags(c.info, key, data, 0)
+}
+
+func (c *connAgent) SignWithFlags(key ssh.PublicKey, data []byte, flags agent.SignatureFlags) (*ssh.Signature, error) {
+	return c.signWithFlags(c.info, key, data, flags)
+}
+
+func (kma *KeyManagerAgent) notifyConfirm(title, msg string, icon int32) {
+	kma.km.Notify(NotifyMsg{
+		Title:   title,
+		Message: msg,
+		Icon: struct {
+			DLL   string
+			Index int32
+			Size  int
+		}{DLL: "imageres", Index: icon, Size: 32},
+	})
+}
+
+func (kma *KeyManagerAgent) signWithFlags(info ConnInfo, key ssh.PublicKey, data []byte, flags agent.SignatureFlags) (*ssh.Signature, error) {
 	for _, k := range kma.km.KeysList() {
 		// Some clients might send the certificate blob as a key instead, so check equality for that
 		var certMatches = false
@@ -64,6 +99,19 @@ func (kma *KeyManagerAgent) SignWithFlags(key ssh.PublicKey, data []byte, flags 
 
 		pub := *k.SSHPublicKey
 		if bytes.Equal(pub.Marshal(), key.Marshal()) || certMatches {
+			if err := kma.km.authorize(k, info); err != nil {
+				log.Printf("SSH Sign with %s NOT AUTHORIZED (%s, pid %d): %v", k.Name, info.Listener, info.PID, err)
+				switch err {
+				case ErrConfirmTimeout:
+					kma.notifyConfirm("Firma scaduta", fmt.Sprintf("Nessuna risposta: firma con \"%s\" non eseguita", k.Name), 100)
+				case ErrConfirmDenied:
+					kma.notifyConfirm("Firma rifiutata", fmt.Sprintf("Firma con \"%s\" rifiutata", k.Name), 100)
+				default:
+					kma.notifyConfirm("Firma non eseguita", fmt.Sprintf("Firma con \"%s\": %v", k.Name, err), 100)
+				}
+				return nil, err
+			}
+
 			if flags == 0 {
 				sig, err := k.SignSSH(data)
 

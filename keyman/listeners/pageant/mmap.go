@@ -23,6 +23,11 @@ type memoryMapConn struct {
 	sync.Mutex
 }
 
+// ClientPID returns the process id of the client that sent the request, 0 if unknown.
+func (m *memoryMapConn) ClientPID() uint32 {
+	return m.req.pid
+}
+
 func (m *memoryMapConn) Read(p []byte) (n int, err error) {
 	m.Lock()
 	defer m.Unlock()
