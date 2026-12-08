@@ -75,6 +75,7 @@ func NewManageKeysWindow(keyManager *keyman.KeyManager) (*ManageKeysWindow, erro
 	mkw.SetFont(font)
 	mkw.SetSize(walk.Size{675, 525})
 	mkw.SetMinMaxSize(walk.Size{500, 400}, walk.Size{0, 0})
+	restoreWindowPos(mkw.Handle())
 	vlayout := walk.NewVBoxLayout()
 	vlayout.SetMargins(walk.Margins{5, 5, 5, 5})
 	mkw.SetLayout(vlayout)
@@ -160,6 +161,8 @@ func (mkw *ManageKeysWindow) WndProc(hwnd win.HWND, msg uint32, wParam, lParam u
 		if lParam == win.ENDSESSION_CLOSEAPP && wParam == 1 {
 			walk.App().Exit(198)
 		}
+	case win.WM_EXITSIZEMOVE:
+		saveWindowPos(hwnd)
 	case raiseMsg:
 		// Sent by a second instance of the program: show this window.
 		if win.IsIconic(hwnd) {

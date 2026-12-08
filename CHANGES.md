@@ -33,6 +33,9 @@ Existing keys **do not change**: without the `mode` field, a key without a PIN i
 ## Config tab
 Redesigned: sections (General, Confirmation, Connections, Setup scripts) with short hints, a Copy button for the setup scripts, and a Save bar that is always visible at the bottom. Save and Revert are enabled only when something changed ("Unsaved changes" / "Saved"); invalid numbers are rejected with a message. Leaving the tab with unsaved changes asks Save / Discard / Cancel (Cancel returns to Config).
 
+## Main window position
+The main window opens centered on the monitor of the mouse pointer the first time, then remembers its last position and size (`window.json` next to `config.json`). If that place is no longer on a monitor, it is centered again.
+
 ## Single instance
 Only one instance runs. Starting the program again does nothing except showing the window of the running one.
 
