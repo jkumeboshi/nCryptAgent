@@ -160,6 +160,7 @@ func runConfirmDialog(mkw *ManageKeysWindow, req keyman.ConfirmRequest) keyman.C
 	err := Dialog{
 		AssignTo:      &dlg,
 		Title:         "nCryptAgent - Signature request",
+		Icon:          appIcon(),
 		MinSize:       Size{Width: 520},
 		Layout:        VBox{},
 		DefaultButton: defaultBtn, // Enter: deny, or allow once if the user enabled it

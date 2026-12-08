@@ -42,3 +42,12 @@ func loadLogoIcon(size int) (icon *walk.Icon, err error) {
 	}
 	return
 }
+
+// appIcon is the icon of the program for the windows created with the declarative builder
+// (nil if it cannot be loaded: the window then simply has no icon).
+func appIcon() interface{} {
+	if icon, err := loadLogoIcon(32); err == nil {
+		return icon
+	}
+	return nil
+}

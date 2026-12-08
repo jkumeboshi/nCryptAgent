@@ -36,6 +36,9 @@ Key page: "State" line with a **Disable / Enable** button (disabling asks first)
 ## Confirmation window
 The key name is shown big, centered on a dark banner, so it is the first thing you see; the other details are smaller below it.
 
+## Window icon
+The windows added by this fork (confirmation, import .ppk, rename) now have the program icon in the title bar and taskbar.
+
 ## Key order
 The key list is sorted alphabetically (case-insensitive). Before, the order changed at every start.
 

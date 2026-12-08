@@ -65,6 +65,7 @@ func runImportPPKDialog(owner walk.Form, km *keyman.KeyManager) *ppkImportReques
 	res, err := Dialog{
 		AssignTo:      &dlg,
 		Title:         "Import PuTTY key (.ppk)",
+		Icon:          appIcon(),
 		DefaultButton: &okBtn,
 		MinSize:       Size{Width: 520},
 		Layout:        Grid{Columns: 3, Margins: Margins{Left: 12, Top: 12, Right: 12, Bottom: 12}, Spacing: 8},

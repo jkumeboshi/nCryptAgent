@@ -14,6 +14,7 @@ func askText(owner walk.Form, title, prompt, initial string) (text string, ok bo
 	res, err := Dialog{
 		AssignTo:      &dlg,
 		Title:         title,
+		Icon:          appIcon(),
 		DefaultButton: &okBtn,
 		MinSize:       Size{Width: 360},
 		Layout:        VBox{Margins: Margins{Left: 12, Top: 12, Right: 12, Bottom: 12}, Spacing: 8},
