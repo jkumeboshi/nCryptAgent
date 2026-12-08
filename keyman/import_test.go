@@ -15,7 +15,8 @@ import (
 )
 
 // Opt-in (touches the TPM and the Windows key stores, and cleans up after itself):
-//   set NCRYPT_IMPORT_TEST=1
+//
+//	set NCRYPT_IMPORT_TEST=1
 func TestImportPrivateKey(t *testing.T) {
 	if os.Getenv("NCRYPT_IMPORT_TEST") == "" {
 		t.Skip("set NCRYPT_IMPORT_TEST=1 to run")

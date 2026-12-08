@@ -30,6 +30,9 @@ Existing keys **do not change**: without the `mode` field, a key without a PIN i
 - Visible: in the list (🔒 confirmation required, 🔓 with the time left), on the key page ("Allowed for another 0:18") and in the tray icon tooltip.
 - Default 0 = ask on every signature. Maximum 3600 s. A long validity means that, for that time, whoever controls the server can use the key without further prompts: for `sudo` a short value is better.
 
+## Rename a key
+Select a key and press **F2**, or right-click > **Rename...**. Only the label changes: the key in the TPM, its public key and the servers are not affected, and the key keeps its mode and settings. Empty or duplicate names are refused. Test: `keyman/rename_test.go`.
+
 ## Import PuTTY keys (.ppk)
 Keys tab: the dropdown next to Create Key, or the right-click menu, has **Import PuTTY key (.ppk)...**: choose the file, a name, and the passphrase if the file is encrypted. Formats 2 and 3 are read (MAC checked, so a wrong passphrase is detected). The public key stays the same, so servers keep working.
 - The key is imported **into the TPM** (tested on this PC: RSA-2048, ECDSA P-256, P-384 work; signatures verified against the original public key).

@@ -1335,6 +1335,45 @@ func (km *KeyManager) SaveConfig() error {
 	return err
 }
 
+// RenameKey changes the label of a key. Only the name used by the program changes: the key
+// in the TPM / key store, its public key and the servers are not affected.
+func (km *KeyManager) RenameKey(k *Key, newName string) error {
+	newName = strings.TrimSpace(newName)
+	if newName == "" {
+		return fmt.Errorf("the name cannot be empty")
+	}
+	if len(newName) > 100 {
+		return fmt.Errorf("the name is too long (100 characters at most)")
+	}
+	if newName == k.Name {
+		return nil
+	}
+	if _, exists := km.Keys[newName]; exists {
+		return fmt.Errorf("a key named %q already exists", newName)
+	}
+	if km.Keys[k.Name] != k {
+		return fmt.Errorf("unknown key %q", k.Name)
+	}
+	old := k.Name
+	delete(km.Keys, old)
+	k.Name = newName
+	if k.config != nil {
+		k.config.Name = newName
+	}
+	km.Keys[newName] = k
+	if err := km.SaveConfig(); err != nil {
+		// undo, so the memory and the file stay consistent
+		delete(km.Keys, newName)
+		k.Name = old
+		if k.config != nil {
+			k.config.Name = old
+		}
+		km.Keys[old] = k
+		return err
+	}
+	return nil
+}
+
 func (km *KeyManager) DeleteKey(keyToDelete *Key, deleteFromKeystore bool) error {
 	log.Printf("Deleting %s - from keystore %v\n", keyToDelete.Name, deleteFromKeystore)
 

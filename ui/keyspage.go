@@ -216,6 +216,13 @@ func (kp *KeysPage) CreateToolbar() error {
 	importPPKAction2.Triggered().Attach(kp.onImportPPK)
 	contextMenu.Actions().Add(importPPKAction2)
 
+	renameAction := walk.NewAction()
+	renameAction.SetText("&Rename…	F2")
+	renameAction.SetShortcut(walk.Shortcut{Key: walk.KeyF2})
+	renameAction.Triggered().Attach(kp.onRename)
+	contextMenu.Actions().Add(renameAction)
+	kp.ShortcutActions().Add(renameAction)
+
 	createExistingAction2 := walk.NewAction()
 	createExistingAction2.SetText(fmt.Sprintf("&Add existing key…"))
 	createExistingAction2.Triggered().Attach(kp.onCreateExistingKey)
@@ -313,6 +320,24 @@ func (kp *KeysPage) onCreateWebAuthNKey() {
 			kp.listView.Load(false)
 		}()
 	}
+}
+
+func (kp *KeysPage) onRename() {
+	k := kp.listView.CurrentKey()
+	if k == nil {
+		return
+	}
+	newName, ok := askText(kp.Form(), "Rename key", "New name for the key:", k.Name)
+	if !ok {
+		return
+	}
+	if err := kp.keyManager.RenameKey(k, newName); err != nil {
+		showError(err, kp.Form())
+		return
+	}
+	kp.listView.Load(false)
+	kp.listView.selectKey(k.Name)
+	kp.updateKeyView()
 }
 
 func (kp *KeysPage) onImportPPK() {
