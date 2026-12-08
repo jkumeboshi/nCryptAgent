@@ -16,7 +16,8 @@ type ListModel struct {
 	walk.TableModelBase
 	walk.SorterBase
 
-	keys []*keyman.Key
+	keys  []*keyman.Key
+	shown []string // labels last given to the view
 }
 
 func (t *ListModel) RowCount() int {
@@ -27,7 +28,12 @@ func (t *ListModel) Value(row, col int) interface{} {
 	if col != 0 || row < 0 || row >= len(t.keys) {
 		return ""
 	}
-	return t.keys[row].Name
+	label := keyListLabel(t.keys[row])
+	for len(t.shown) < len(t.keys) {
+		t.shown = append(t.shown, "")
+	}
+	t.shown[row] = label
+	return label
 }
 
 type ListView struct {
@@ -66,6 +72,17 @@ func NewListView(parent walk.Container, keyManager *keyman.KeyManager) (*ListVie
 	disposables.Spare()
 
 	return keysView, nil
+}
+
+// refreshLabels repaints the rows whose label changed (confirmation state / countdown).
+func (tv *ListView) refreshLabels() {
+	for i, k := range tv.model.keys {
+		l := keyListLabel(k)
+		if i < len(tv.model.shown) && tv.model.shown[i] == l {
+			continue
+		}
+		tv.model.PublishRowChanged(i)
+	}
 }
 
 func (tv *ListView) CurrentKey() *keyman.Key {

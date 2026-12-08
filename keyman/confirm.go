@@ -70,17 +70,24 @@ type ConfirmRequest struct {
 type ConfirmFunc func(req ConfirmRequest) ConfirmResult
 
 // Mode returns the effective usage mode of the key. Old configs without "mode" keep
-// their behaviour: no PIN -> free, PIN -> pin.
+// their behaviour: no PIN -> free, PIN -> pin. An unknown value (a typo in the file)
+// fails closed: the key asks for confirmation.
 func (k *Key) Mode() string {
 	switch k.config.Mode {
 	case ModeFree, ModeConfirm, ModePin:
 		return k.config.Mode
+	case "":
+	default:
+		return ModeConfirm
 	}
 	if k.config.NoPin {
 		return ModeFree
 	}
 	return ModePin
 }
+
+// NoPinKey reports whether the key has no PIN of its own.
+func (k *Key) NoPinKey() bool { return k.config.NoPin }
 
 // ConfirmValiditySeconds is the configured validity of an allowed confirmation.
 func (k *Key) ConfirmValiditySeconds() int {

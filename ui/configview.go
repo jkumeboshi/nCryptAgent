@@ -8,8 +8,9 @@ import (
 type GlobalConfView struct {
 	*walk.GroupBox
 
-	PinTimeoutEdit    *walk.LineEdit
-	NotificationsEdit *walk.CheckBox
+	PinTimeoutEdit     *walk.LineEdit
+	NotificationsEdit  *walk.CheckBox
+	ConfirmTimeoutEdit *walk.LineEdit
 }
 
 func NewGlobalConfView(parent walk.Container) (*GlobalConfView, error) {
@@ -64,6 +65,23 @@ func NewGlobalConfView(parent walk.Container) (*GlobalConfView, error) {
 	layout.SetRange(gcv.NotificationsEdit, walk.Rectangle{1, 1, 1, 1})
 	gcv.NotificationsEdit.SetChecked(true)
 	gcv.NotificationsEdit.SetAlignment(walk.AlignHFarVFar)
+
+	//Setup the confirmation request timeout
+	confirmLabel, err := walk.NewTextLabel(gcv)
+	if err != nil {
+		return nil, err
+	}
+	layout.SetRange(confirmLabel, walk.Rectangle{0, 2, 1, 1})
+	confirmLabel.SetTextAlignment(walk.AlignHNearVCenter)
+	confirmLabel.SetText("&Timeout richiesta conferma (s):")
+	confirmLabel.SetToolTipText("Secondi dopo i quali la finestra di conferma si chiude da sola e la firma viene rifiutata (1-600).")
+
+	if gcv.ConfirmTimeoutEdit, err = walk.NewLineEdit(gcv); err != nil {
+		return nil, err
+	}
+	layout.SetRange(gcv.ConfirmTimeoutEdit, walk.Rectangle{1, 2, 1, 1})
+	gcv.ConfirmTimeoutEdit.SetText("30")
+	gcv.ConfirmTimeoutEdit.SetAlignment(walk.AlignHFarVFar)
 
 	if err := walk.InitWrapperWindow(gcv); err != nil {
 		return nil, err

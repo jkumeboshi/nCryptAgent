@@ -7,6 +7,15 @@ import (
 	"ncryptagent/webauthn"
 )
 
+// currentKeysPage is the single keys page of the UI.
+var currentKeysPage *KeysPage
+
+// tick refreshes what depends on time (confirmation validity), once per second.
+func (kp *KeysPage) tick() {
+	kp.keyView.keyInfo.modeView.refresh()
+	kp.listView.refreshLabels()
+}
+
 type KeysPage struct {
 	*walk.TabPage
 
@@ -30,6 +39,7 @@ func NewKeysPage(keyManager *keyman.KeyManager) (*KeysPage, error) {
 	kp := new(KeysPage)
 
 	kp.keyManager = keyManager
+	currentKeysPage = kp
 
 	if kp.TabPage, err = walk.NewTabPage(); err != nil {
 		return nil, err
@@ -71,7 +81,7 @@ func NewKeysPage(keyManager *keyman.KeyManager) (*KeysPage, error) {
 		}
 	})
 
-	if kp.keyView, err = NewKeyView(kp.currentKeyContainer); err != nil {
+	if kp.keyView, err = NewKeyView(kp.currentKeyContainer, keyManager); err != nil {
 		return nil, err
 	}
 

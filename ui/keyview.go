@@ -60,6 +60,7 @@ type keyInfoView struct {
 	loadError            *labelTextLine
 
 	copyPublicKeyLocation *keyActionsButtonLine
+	modeView              *keyModeView
 	lines                 []widgetsLine
 	currentKey            *keyman.Key
 }
@@ -70,6 +71,7 @@ func (kiv *keyInfoView) widgetsLines() []widgetsLine {
 
 func (kiv *keyInfoView) apply(ki *keyman.Key) {
 	kiv.currentKey = ki
+	kiv.modeView.apply(ki)
 	kiv.keyType.show(ki.Type)
 	kiv.keyAlgorithm.show(ki.SSHPublicKeyType())
 	if ki.SSHPublicKey != nil {
@@ -115,7 +117,7 @@ func (kiv *keyInfoView) onCopyPublicKeyWSLLocation() {
 	walk.Clipboard().SetText(wsl2Path)
 }
 
-func newKeyInfoView(parent walk.Container) (*keyInfoView, error) {
+func newKeyInfoView(parent walk.Container, km *keyman.KeyManager) (*keyInfoView, error) {
 	var err error
 	var disposables walk.Disposables
 	defer disposables.Treat()
@@ -148,6 +150,15 @@ func newKeyInfoView(parent walk.Container) (*keyInfoView, error) {
 	iv.copyPublicKeyLocation.copyWSLLocationToClipboard.Clicked().Attach(iv.onCopyPublicKeyWSLLocation)
 	disposables.Add(iv.copyPublicKeyLocation)
 
+	modeLines, err := newKeyModeView(parent, km, &disposables)
+	if err != nil {
+		return nil, err
+	}
+	iv.modeView = currentModeView
+	for _, ml := range modeLines {
+		iv.lines = append(iv.lines, ml.line())
+	}
+
 	iv.lines = append([]widgetsLine{iv.name}, append(iv.lines, iv.copyPublicKeyLocation)...)
 
 	layoutInGrid(iv, parent.Layout().(*walk.GridLayout))
@@ -164,7 +175,7 @@ type KeyView struct {
 	currentKey *keyman.Key
 }
 
-func NewKeyView(parent walk.Container) (*KeyView, error) {
+func NewKeyView(parent walk.Container, km *keyman.KeyManager) (*KeyView, error) {
 	var err error
 	var disposables walk.Disposables
 	defer disposables.Treat()
@@ -181,7 +192,7 @@ func NewKeyView(parent walk.Container) (*KeyView, error) {
 	if kv.name, err = newPaddedGroupGrid(kv); err != nil {
 		return nil, err
 	}
-	if kv.keyInfo, err = newKeyInfoView(kv.name); err != nil {
+	if kv.keyInfo, err = newKeyInfoView(kv.name, km); err != nil {
 		return nil, err
 	}
 	kv.SetKey(nil)

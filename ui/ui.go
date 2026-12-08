@@ -78,6 +78,29 @@ func RunUI() {
 
 	installConfirmFunc(km, mkw)
 
+	// Once per second: countdown of the confirmation validity in list, key page and tray.
+	tickStop := make(chan struct{})
+	defer close(tickStop)
+	go func() {
+		t := time.NewTicker(time.Second)
+		defer t.Stop()
+		for {
+			select {
+			case <-tickStop:
+				return
+			case <-t.C:
+				mkw.Synchronize(func() {
+					if mkw.keysPage != nil {
+						mkw.keysPage.tick()
+					}
+					if tray != nil {
+						tray.updateToolTip()
+					}
+				})
+			}
+		}
+	}()
+
 	err = km.Start()
 	if err != nil {
 		showErrorCustom(nil, "Unable to start KeyManager", fmt.Sprintf("%s", err))

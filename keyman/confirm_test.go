@@ -22,6 +22,13 @@ func TestModeFromLegacyConfig(t *testing.T) {
 	}
 }
 
+func TestUnknownModeFailsClosed(t *testing.T) {
+	_, k := newTestKM(&KeyConfig{NoPin: true, Mode: "confrim"})
+	if k.Mode() != ModeConfirm {
+		t.Fatalf("unknown mode gave %s", k.Mode())
+	}
+}
+
 func TestFreeAndPinNeverAsk(t *testing.T) {
 	for _, cfg := range []*KeyConfig{{NoPin: true}, {NoPin: false}} {
 		km, k := newTestKM(cfg)

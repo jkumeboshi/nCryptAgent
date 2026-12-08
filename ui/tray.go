@@ -13,8 +13,9 @@ import (
 type Tray struct {
 	*walk.NotifyIcon
 
-	mtw     *ManageKeysWindow
-	clicked func()
+	mtw         *ManageKeysWindow
+	clicked     func()
+	lastToolTip string
 }
 
 func NewTray(mtw *ManageKeysWindow) (*Tray, error) {
@@ -59,6 +60,7 @@ func (tray *Tray) setup() error {
 		defawlt   bool
 	}{
 		{label: fmt.Sprintf("&Manage keys…"), handler: tray.onManageKeys, enabled: true, defawlt: true},
+		{label: "&Revoca tutte le conferme", handler: tray.onRevokeAll, enabled: true},
 		{separator: true},
 		{label: fmt.Sprintf("&About nCryptAgent…"), handler: tray.onAbout, enabled: true},
 		{label: fmt.Sprintf("E&xit"), handler: onQuit, enabled: true},
@@ -89,6 +91,31 @@ func (tray *Tray) Dispose() error {
 
 func (tray *Tray) onManageKeys() {
 	raise(tray.mtw.Handle())
+}
+
+func (tray *Tray) onRevokeAll() {
+	tray.mtw.keyManager.RevokeAllConfirmations()
+	if tray.mtw.keysPage != nil {
+		tray.mtw.keysPage.tick()
+	}
+	tray.updateToolTip()
+}
+
+// updateToolTip shows in the tray icon which confirmations are currently valid.
+func (tray *Tray) updateToolTip() {
+	text := "nCryptAgent - Running"
+	for _, k := range tray.mtw.keyManager.KeysList() {
+		if rem := k.ConfirmRemaining(); rem > 0 {
+			text += fmt.Sprintf("\n%s: consentita %s", k.Name, formatRemaining(rem))
+		}
+	}
+	if len(text) > 120 {
+		text = text[:120]
+	}
+	if text != tray.lastToolTip {
+		tray.lastToolTip = text
+		tray.SetToolTip(text)
+	}
 }
 
 func (tray *Tray) onAbout() {
