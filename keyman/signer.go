@@ -57,9 +57,12 @@ func (s *Signer) Sign(_ io.Reader, digest []byte, opts crypto.SignerOpts) ([]byt
 
 		s.handlePinTimer()
 
-		if len(signatureBytes) >= len(digest)*2 {
-			sigR := signatureBytes[:len(digest)]
-			sigS := signatureBytes[len(digest):]
+		// r and s are the two halves of the signature (for P-521 they are 66 bytes each,
+		// longer than the SHA-512 digest).
+		if len(signatureBytes) >= 2 && len(signatureBytes)%2 == 0 {
+			half := len(signatureBytes) / 2
+			sigR := signatureBytes[:half]
+			sigS := signatureBytes[half:]
 
 			var b cryptobyte.Builder
 			b.AddASN1(asn1.SEQUENCE, func(b *cryptobyte.Builder) {

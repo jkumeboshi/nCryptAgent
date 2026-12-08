@@ -157,6 +157,11 @@ func (kp *KeysPage) CreateToolbar() error {
 	createWebAuthN.Triggered().Attach(kp.onCreateWebAuthNKey)
 	addMenu.Actions().Add(createWebAuthN)
 
+	importPPKAction := walk.NewAction()
+	importPPKAction.SetText("Import &PuTTY key (.ppk)…")
+	importPPKAction.Triggered().Attach(kp.onImportPPK)
+	addMenu.Actions().Add(importPPKAction)
+
 	createExistingAction := walk.NewAction()
 	createExistingAction.SetText(fmt.Sprintf("Add &Existing nCrypt key…"))
 	createExistingActionIcon, _ := loadSystemIcon("imageres", 172, 16)
@@ -205,6 +210,11 @@ func (kp *KeysPage) CreateToolbar() error {
 	addWebAuthN2.Triggered().Attach(kp.onCreateWebAuthNKey)
 	contextMenu.Actions().Add(addWebAuthN2)
 	kp.ShortcutActions().Add(addWebAuthN2)
+
+	importPPKAction2 := walk.NewAction()
+	importPPKAction2.SetText("Import &PuTTY key (.ppk)…")
+	importPPKAction2.Triggered().Attach(kp.onImportPPK)
+	contextMenu.Actions().Add(importPPKAction2)
 
 	createExistingAction2 := walk.NewAction()
 	createExistingAction2.SetText(fmt.Sprintf("&Add existing key…"))
@@ -302,6 +312,12 @@ func (kp *KeysPage) onCreateWebAuthNKey() {
 
 			kp.listView.Load(false)
 		}()
+	}
+}
+
+func (kp *KeysPage) onImportPPK() {
+	if importPPK(kp.Form(), kp.keyManager) {
+		kp.listView.Load(false)
 	}
 }
 

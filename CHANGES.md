@@ -30,6 +30,16 @@ Existing keys **do not change**: without the `mode` field, a key without a PIN i
 - Visible: in the list (🔒 confirmation required, 🔓 with the time left), on the key page ("Allowed for another 0:18") and in the tray icon tooltip.
 - Default 0 = ask on every signature. Maximum 3600 s. A long validity means that, for that time, whoever controls the server can use the key without further prompts: for `sudo` a short value is better.
 
+## Import PuTTY keys (.ppk)
+Keys tab: the dropdown next to Create Key, or the right-click menu, has **Import PuTTY key (.ppk)...**: choose the file, a name, and the passphrase if the file is encrypted. Formats 2 and 3 are read (MAC checked, so a wrong passphrase is detected). The public key stays the same, so servers keep working.
+- The key is imported **into the TPM** (tested on this PC: RSA-2048, ECDSA P-256, P-384 work; signatures verified against the original public key).
+- The TPM refuses RSA 3072/4096 and P-521. In that case the program asks, with a warning, whether to import it as a **software key** (stored on disk, protected only by the Windows account, not by the TPM). It never does this without asking.
+- Supported types are the ones the nCrypt providers support: RSA and ECDSA (nistp256/384/521). Ed25519 .ppk files are refused with a clear message.
+- The .ppk file is never modified or deleted. Keep in mind the key existed in clear (or passphrase-protected) in that file: after importing, delete it yourself and consider replacing the key on the servers if the file was ever exposed.
+- Imported keys start in "free" mode; set Confirm on the key page if you want a confirmation on each use.
+- Fix of an existing bug: P-521 signatures were split with the wrong size (the hash length) and never verified.
+- Tests: `ppk/ppk_test.go` (files written following the PuTTY format description, because puttygen was not usable here); `keyman/import_test.go` (opt-in with `NCRYPT_IMPORT_TEST=1`, uses the real TPM and deletes what it creates).
+
 ## Config tab
 Redesigned: sections (General, Confirmation, Connections, Setup scripts) with short hints, a Copy button for the setup scripts, and a Save bar that is always visible at the bottom. Save and Revert are enabled only when something changed ("Unsaved changes" / "Saved"); invalid numbers are rejected with a message. Leaving the tab with unsaved changes asks Save / Discard / Cancel (Cancel returns to Config).
 

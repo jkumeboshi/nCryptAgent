@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"crypto"
+	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/rsa"
 	"crypto/sha1"
 	"encoding/asn1"
 	"encoding/base64"
@@ -960,6 +962,72 @@ func (km *KeyManager) CreateNewNCryptKey(keyName string, containerName string, p
 	}
 
 	return &k, err
+}
+
+// ImportPrivateKey imports an existing RSA or ECDSA (NIST P-256/384/521) private key into the
+// given CNG provider (the TPM provider or the software provider) and registers it.
+func (km *KeyManager) ImportPrivateKey(keyName string, providerName string, priv crypto.PrivateKey) (*Key, error) {
+	if _, exists := km.Keys[keyName]; exists {
+		return nil, fmt.Errorf("key named %s already exists", keyName)
+	}
+	if providerName == ncrypt.ProviderMSSC {
+		return nil, fmt.Errorf("importing keys to smartcards is not supported")
+	}
+
+	var algorithm, blobType string
+	var blob []byte
+	bits := 0
+	switch k := priv.(type) {
+	case *rsa.PrivateKey:
+		algorithm = ncrypt.ALG_RSA
+		bits = k.N.BitLen()
+		blobType, blob = ncrypt.RSAPrivateBlob(k)
+	case *ecdsa.PrivateKey:
+		var err error
+		if algorithm, blobType, blob, err = ncrypt.ECCPrivateBlob(k); err != nil {
+			return nil, err
+		}
+	default:
+		return nil, fmt.Errorf("unsupported key type %T", priv)
+	}
+
+	providerHandle, err := km.getProviderHandle(providerName)
+	if err != nil {
+		return nil, err
+	}
+
+	containerUUID, _ := uuid.NewRandom()
+	kh, err := ncrypt.NCryptImportKey(providerHandle, blobType, blob, containerUUID.String())
+	for i := range blob {
+		blob[i] = 0
+	}
+	if err != nil {
+		return nil, err
+	}
+	uc, err := ncrypt.NCryptGetPropertyStr(kh, ncrypt.NCRYPT_UNIQUE_NAME_PROPERTY)
+	if err != nil {
+		uc = containerUUID.String()
+	}
+	ncrypt.NCryptFreeObject(kh)
+
+	kc := &KeyConfig{
+		Name:          keyName,
+		Type:          "NCRYPT",
+		ContainerName: uc,
+		ProviderName:  providerName,
+		Length:        bits,
+		Algorithm:     algorithm,
+		NoPin:         true,
+	}
+	k, err := km.LoadNCryptKey(kc)
+	if err != nil {
+		// do not leave an unregistered private key behind
+		if h, e := ncrypt.NCryptOpenKey(providerHandle, uc, 0, ncrypt.NCRYPT_SILENT_FLAG); e == nil {
+			ncrypt.NCryptDeleteKey(h, 0)
+		}
+		return nil, err
+	}
+	return k, km.SaveConfig()
 }
 
 func (km *KeyManager) CreateNewWebAuthNKey(keyName string, application string, coseAlgorithm int64, coseHash string, resident bool, verifyRequired bool, hwnd uintptr) (*Key, error) {
