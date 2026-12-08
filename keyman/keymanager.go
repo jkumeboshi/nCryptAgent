@@ -29,8 +29,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"time"
 	"syscall"
+	"time"
 	"unsafe"
 )
 
@@ -139,6 +139,11 @@ func (k *Key) TakeFocus() bool {
 				}
 			}
 		}
+		if FocusHooks.Take != nil {
+			k.focusData.victimHWND = win.HWND(FocusHooks.Take(k.hwnd))
+			return true
+		}
+
 		hwnd := win.HWND(k.hwnd)
 
 		k.focusData.victimHWND = win.GetForegroundWindow()
@@ -159,6 +164,10 @@ func (k *Key) TakeFocus() bool {
 
 func (k *Key) ReturnFocus() {
 	if !k.config.NoPin {
+		if FocusHooks.Restore != nil {
+			FocusHooks.Restore(k.hwnd, uintptr(k.focusData.victimHWND))
+			return
+		}
 		win.ShowWindow(win.HWND(k.hwnd), win.SW_HIDE)
 		win.AttachThreadInput(int32(k.focusData.myID), int32(k.focusData.victimID), true)
 		win.ShowWindow(k.focusData.victimHWND, win.SW_SHOW)

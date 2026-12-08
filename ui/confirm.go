@@ -25,11 +25,46 @@ var (
 	user32                  = syscall.NewLazyDLL("user32.dll")
 	procFlashWindowEx       = user32.NewProc("FlashWindowEx")
 	procAllowSetForeground  = user32.NewProc("AllowSetForegroundWindow")
+	procIsWindow            = user32.NewProc("IsWindow")
 	confirmDialogInProgress int32
 )
 
-// installConfirmFunc makes the key manager ask the user through a window.
+// runOnUI runs f on the UI thread and waits for it, at most timeout.
+func runOnUI(mkw *ManageKeysWindow, timeout time.Duration, f func()) bool {
+	done := make(chan struct{})
+	mkw.Synchronize(func() {
+		f()
+		close(done)
+	})
+	select {
+	case <-done:
+		return true
+	case <-time.After(timeout):
+		return false
+	}
+}
+
+// installConfirmFunc makes the key manager ask the user through a window, and use the same
+// "bring to front" logic for the window that owns the PIN prompt.
 func installConfirmFunc(km *keyman.KeyManager, mkw *ManageKeysWindow) {
+	keyman.FocusHooks.Take = func(hwnd uintptr) (previous uintptr) {
+		runOnUI(mkw, 3*time.Second, func() {
+			previous = uintptr(win.GetForegroundWindow())
+			forceForeground(win.HWND(hwnd), true)
+		})
+		return previous
+	}
+	keyman.FocusHooks.Restore = func(hwnd, previous uintptr) {
+		runOnUI(mkw, 3*time.Second, func() {
+			h := win.HWND(hwnd)
+			win.SetWindowPos(h, win.HWND_NOTOPMOST, 0, 0, 0, 0, win.SWP_NOMOVE|win.SWP_NOSIZE|win.SWP_NOACTIVATE)
+			win.ShowWindow(h, win.SW_HIDE)
+			if previous != 0 && previous != hwnd && isWindow(win.HWND(previous)) {
+				forceForeground(win.HWND(previous), false)
+			}
+		})
+	}
+
 	km.SetConfirmFunc(func(req keyman.ConfirmRequest) keyman.ConfirmResult {
 		return showConfirm(mkw, req)
 	})
@@ -72,10 +107,11 @@ func runConfirmDialog(mkw *ManageKeysWindow, req keyman.ConfirmRequest) keyman.C
 
 	result := keyman.ConfirmDeny
 	var (
-		dlg       *walk.Dialog
-		allowBtn  *walk.PushButton
-		denyBtn   *walk.PushButton
-		countdown *walk.Label
+		dlg           *walk.Dialog
+		allowBtn      *walk.PushButton // allow this request only
+		allowTimedBtn *walk.PushButton // allow and remember for the validity period
+		denyBtn       *walk.PushButton
+		countdown     *walk.Label
 	)
 
 	client := "non disponibile"
@@ -92,9 +128,11 @@ func runConfirmDialog(mkw *ManageKeysWindow, req keyman.ConfirmRequest) keyman.C
 		source = "sconosciuta"
 	}
 
-	validityText := "La conferma vale solo per questa richiesta."
+	timedText := ""
+	validityText := "\"Consenti una volta\" vale solo per questa richiesta."
 	if req.Validity > 0 {
-		validityText = fmt.Sprintf("Se consenti, la chiave resta utilizzabile senza altre richieste per %s.", formatDuration(req.Validity))
+		timedText = "Consenti per " + formatDuration(req.Validity)
+		validityText = fmt.Sprintf("\"Consenti una volta\" vale solo per questa richiesta. \"%s\" permette altre firme con questa chiave, senza chiedere di nuovo, per %s.", timedText, formatDuration(req.Validity))
 	}
 
 	rows := []Widget{
@@ -111,14 +149,14 @@ func runConfirmDialog(mkw *ManageKeysWindow, req keyman.ConfirmRequest) keyman.C
 	err := Dialog{
 		AssignTo:      &dlg,
 		Title:         "nCryptAgent - Richiesta di firma",
-		MinSize:       Size{Width: 480},
+		MinSize:       Size{Width: 520},
 		Layout:        VBox{},
 		DefaultButton: &denyBtn, // Enter = refuse
 		CancelButton:  &denyBtn, // Esc = refuse
 		Children: []Widget{
 			Label{Text: "Un programma chiede di usare questa chiave per firmare.", Font: Font{PointSize: 10, Bold: true}},
 			Composite{Layout: Grid{Columns: 2}, Children: rows},
-			Label{Text: validityText},
+			Label{Text: validityText, MinSize: Size{Width: 480}},
 			Label{AssignTo: &countdown},
 			Composite{
 				Layout: HBox{MarginsZero: true},
@@ -126,10 +164,20 @@ func runConfirmDialog(mkw *ManageKeysWindow, req keyman.ConfirmRequest) keyman.C
 					HSpacer{},
 					PushButton{
 						AssignTo: &allowBtn,
-						Text:     "Consenti",
+						Text:     "Consenti una volta",
 						Enabled:  false,
 						OnClicked: func() {
 							result = keyman.ConfirmAllow
+							dlg.Close(walk.DlgCmdOK)
+						},
+					},
+					PushButton{
+						AssignTo: &allowTimedBtn,
+						Text:     timedText,
+						Enabled:  false,
+						Visible:  req.Validity > 0,
+						OnClicked: func() {
+							result = keyman.ConfirmAllowTimed
 							dlg.Close(walk.DlgCmdOK)
 						},
 					},
@@ -153,7 +201,7 @@ func runConfirmDialog(mkw *ManageKeysWindow, req keyman.ConfirmRequest) keyman.C
 	// Always on top and in front.
 	win.SetWindowLong(dlg.Handle(), win.GWL_EXSTYLE, win.GetWindowLong(dlg.Handle(), win.GWL_EXSTYLE)|win.WS_EX_TOPMOST)
 	dlg.Starting().Attach(func() {
-		forceForeground(dlg.Handle())
+		forceForeground(dlg.Handle(), true)
 		denyBtn.SetFocus() // Enter must never allow
 	})
 
@@ -192,6 +240,7 @@ func runConfirmDialog(mkw *ManageKeysWindow, req keyman.ConfirmRequest) keyman.C
 					case <-done:
 					default:
 						allowBtn.SetEnabled(true)
+						allowTimedBtn.SetEnabled(true)
 					}
 				})
 			case <-tick.C:
@@ -226,6 +275,11 @@ func formatDuration(d time.Duration) string {
 	return fmt.Sprintf("%d s", s)
 }
 
+func isWindow(h win.HWND) bool {
+	r, _, _ := procIsWindow.Call(uintptr(h))
+	return r != 0
+}
+
 type flashInfo struct {
 	cbSize    uint32
 	hwnd      win.HWND
@@ -237,7 +291,7 @@ type flashInfo struct {
 // forceForeground brings a window to the front and keeps it on top. Windows may refuse to
 // move focus to a background process, so the input of the foreground thread is attached
 // temporarily; if that still fails, the taskbar button flashes.
-func forceForeground(hwnd win.HWND) {
+func forceForeground(hwnd win.HWND, topmost bool) {
 	procAllowSetForeground.Call(^uintptr(0)) // ASFW_ANY
 
 	me := win.GetCurrentThreadId()
@@ -256,7 +310,9 @@ func forceForeground(hwnd win.HWND) {
 	} else {
 		win.ShowWindow(hwnd, win.SW_SHOW)
 	}
-	win.SetWindowPos(hwnd, win.HWND_TOPMOST, 0, 0, 0, 0, win.SWP_NOMOVE|win.SWP_NOSIZE|win.SWP_SHOWWINDOW)
+	if topmost {
+		win.SetWindowPos(hwnd, win.HWND_TOPMOST, 0, 0, 0, 0, win.SWP_NOMOVE|win.SWP_NOSIZE|win.SWP_SHOWWINDOW)
+	}
 	win.BringWindowToTop(hwnd)
 	win.SetForegroundWindow(hwnd)
 

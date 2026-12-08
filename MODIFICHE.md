@@ -9,21 +9,22 @@ Ogni chiave ha ora una **modalità d'uso**:
 | Modalità | Comportamento |
 |---|---|
 | **Libero** (`free`) | Firma senza chiedere nulla. È quello che succede già oggi per le chiavi create senza PIN. |
-| **Conferma** (`confirm`) | A ogni richiesta di firma compare una finestra **Consenti / Rifiuta**. Se imposti una *validità*, dopo "Consenti" la chiave si può usare senza altre richieste per quel tempo. |
+| **Conferma** (`confirm`) | A ogni richiesta di firma compare una finestra con **Consenti una volta**, **Consenti per N s** (solo se la chiave ha una validità) e **Rifiuta**. |
 | **PIN** (`pin`) | Comportamento di prima (PIN della chiave, con la cache `pinTimeout`). |
 
 Le chiavi esistenti **non cambiano**: senza il campo `mode` una chiave senza PIN è libera e una con PIN usa il PIN.
 
 ### Finestra di conferma
 - Sempre in primo piano (topmost); mostra chiave, impronta SHA256, ora, origine (Pageant, ...) e programma client (nome e PID).
-- **Rifiuta** è il pulsante predefinito; **Esc** o la X rifiutano. "Consenti" si attiva dopo mezzo secondo, per evitare clic involontari.
+- **Consenti una volta**: vale solo per questa richiesta. **Consenti per N s**: consente e fa partire la validità (N = validità impostata sulla chiave); compare solo se la validità è > 0.
+- **Rifiuta** è il pulsante predefinito; **Esc** o la X rifiutano. I pulsanti di consenso si attivano dopo mezzo secondo, per evitare clic involontari.
 - Conto alla rovescia: allo scadere del **timeout di richiesta** la finestra si chiude e la firma è rifiutata.
 - Una finestra alla volta: le richieste in coda aspettano il loro turno.
 - Se non si può aprire la finestra, la firma è rifiutata (nessun "consenti" implicito).
 - Dopo un rifiuto o un timeout il client vede "agent refused operation" e **non** viene prodotta alcuna firma.
 
 ### Validità della conferma
-- Parte dal momento della conferma e dura un tempo **fisso**: l'uso non la rinnova.
+- Parte solo scegliendo "Consenti per N s", dal momento della conferma, e dura un tempo **fisso**: l'uso non la rinnova. "Consenti una volta" non lascia nessuna validità.
 - **Revoca manuale**: pulsante "Revoca ora" nella pagina della chiave, oppure "Revoca tutte le conferme" nel menu dell'icona nella barra.
 - Visibile: nella lista (🔒 conferma richiesta, 🔓 con il tempo residuo), nella pagina della chiave ("Consentita ancora 0:18") e nel suggerimento dell'icona nella barra.
 - Predefinita 0 = chiede a ogni firma. Massimo 3600 s. Una validità lunga significa che, per quel tempo, chi controlla il server può usare la chiave senza altre richieste: per `sudo` conviene un valore breve.
@@ -54,5 +55,6 @@ Strumento di prova: `go build -o build\pageantclient.exe .\tools\pageantclient` 
 - **Un programma dello stesso utente può premere "Consenti"** (ad esempio inviando messaggi alla finestra): la conferma protegge da richieste remote inoltrate, non da codice già in esecuzione sul PC.
 - **Invio** non rifiuta (non firma, ma aspetta il timeout); **Esc** rifiuta.
 - La validità non viene revocata automaticamente al blocco del PC.
-- Il prompt del PIN non è stato modificato (il problema "compare dietro le altre finestre" resta).
+- **Prompt del PIN (problema noto "compare dietro le altre finestre")**: la finestra che lo ospita ora viene portata in primo piano con la stessa routine della finestra di conferma, sul thread della UI (prima usava il thread della goroutine del listener, che può cambiare), resa topmost durante il prompt e poi il focus torna alla finestra precedente. Verificato solo il percorso della finestra (con una chiave senza PIN); il prompt del PIN vero non è stato provato. Per la finestra di conferma il difetto non si è riprodotto (Blocco note massimizzato e topmost compresi).
+- Una finestra in una banda superiore (ad esempio Gestione attività impostato "sempre in primo piano", o un'app a schermo intero esclusivo) può comunque stare sopra.
 - Le notifiche "rifiutata / scaduta" passano dall'impostazione "Show Notifications" (spenta di default nelle nuove installazioni). La firma consentita usa il messaggio già esistente.

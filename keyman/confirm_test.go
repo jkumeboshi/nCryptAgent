@@ -76,7 +76,7 @@ func TestValidityRevokeAndFixedExpiry(t *testing.T) {
 		if r.Validity != 60*time.Second {
 			t.Errorf("validity %v", r.Validity)
 		}
-		return ConfirmAllow
+		return ConfirmAllowTimed
 	})
 	km.authorize(k, ConnInfo{})
 	first := k.ConfirmRemaining()
@@ -101,6 +101,30 @@ func TestValidityRevokeAndFixedExpiry(t *testing.T) {
 	km.authorize(k, ConnInfo{})
 	if n != 3 {
 		t.Fatalf("asked %d, want 3 after expiry", n)
+	}
+}
+
+func TestAllowOnceDoesNotGrantValidity(t *testing.T) {
+	km, k := newTestKM(&KeyConfig{NoPin: true, Mode: ModeConfirm, ConfirmValidity: 60})
+	var n int32
+	km.SetConfirmFunc(func(ConfirmRequest) ConfirmResult { atomic.AddInt32(&n, 1); return ConfirmAllow })
+	if err := km.authorize(k, ConnInfo{}); err != nil {
+		t.Fatal(err)
+	}
+	if k.ConfirmRemaining() != 0 {
+		t.Fatal("validity granted by \"allow once\"")
+	}
+	km.authorize(k, ConnInfo{})
+	if n != 2 {
+		t.Fatalf("asked %d times, want 2", n)
+	}
+}
+
+func TestAllowTimedWithoutConfiguredValidityGrantsNothing(t *testing.T) {
+	km, k := newTestKM(&KeyConfig{NoPin: true, Mode: ModeConfirm})
+	km.SetConfirmFunc(func(ConfirmRequest) ConfirmResult { return ConfirmAllowTimed })
+	if err := km.authorize(k, ConnInfo{}); err != nil || k.ConfirmRemaining() != 0 {
+		t.Fatalf("err=%v remaining=%v", err, k.ConfirmRemaining())
 	}
 }
 

@@ -51,8 +51,12 @@ type ConfirmResult int
 
 const (
 	ConfirmDeny ConfirmResult = iota
+	// ConfirmAllow allows this request only ("Consenti una volta").
 	ConfirmAllow
 	ConfirmTimedOut
+	// ConfirmAllowTimed allows this request and starts the validity period of the key
+	// ("Consenti per N secondi"). Only valid when the request had a validity.
+	ConfirmAllowTimed
 )
 
 // ConfirmRequest is what the UI shows to the user.
@@ -62,11 +66,11 @@ type ConfirmRequest struct {
 	Time        time.Time
 	Conn        ConnInfo
 	Timeout     time.Duration // 0 = none
-	Validity    time.Duration // how long an "allow" is remembered, 0 = only this request
+	Validity    time.Duration // length of the "allow for N seconds" choice; 0 = that choice is not offered
 }
 
 // ConfirmFunc shows the confirmation window and blocks until the user answers or the
-// timeout expires. It must never return ConfirmAllow unless the user allowed explicitly.
+// timeout expires. It must never return an allow result unless the user allowed explicitly.
 type ConfirmFunc func(req ConfirmRequest) ConfirmResult
 
 // Mode returns the effective usage mode of the key. Old configs without "mode" keep
@@ -84,6 +88,16 @@ func (k *Key) Mode() string {
 		return ModeFree
 	}
 	return ModePin
+}
+
+// FocusHooks let the UI bring the window that owns the PIN prompt to the front. They run on
+// the thread of that window, which the code in this package (called from listener
+// goroutines) cannot do reliably. Left nil, the older focus code is used.
+var FocusHooks struct {
+	// Take shows hwnd in front of everything and returns the window that had the focus.
+	Take func(hwnd uintptr) (previous uintptr)
+	// Restore hides hwnd and gives the focus back to previous.
+	Restore func(hwnd, previous uintptr)
 }
 
 // NoPinKey reports whether the key has no PIN of its own.
@@ -207,6 +221,8 @@ func (km *KeyManager) authorize(k *Key, info ConnInfo) error {
 		Validity:    validity,
 	}) {
 	case ConfirmAllow:
+		return nil
+	case ConfirmAllowTimed:
 		if validity > 0 {
 			k.grantConfirmation(validity)
 		}
