@@ -89,6 +89,9 @@ type KeyConfig struct {
 	Mode string `json:"mode,omitempty"`
 	// In confirm mode: seconds an allowed confirmation stays valid (0 = ask every time).
 	ConfirmValidity int `json:"confirmValidity,omitempty"`
+
+	// A disabled key is not offered to programs and never signs, until it is enabled again.
+	Disabled bool `json:"disabled,omitempty"`
 }
 
 type KeyManagerConfig struct {

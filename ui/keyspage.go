@@ -20,6 +20,7 @@ type KeysPage struct {
 	*walk.TabPage
 
 	listView      *ListView
+	toggleAction  *walk.Action
 	listContainer walk.Container
 	listToolbar   *walk.ToolBar
 	keyView       *KeyView
@@ -216,6 +217,12 @@ func (kp *KeysPage) CreateToolbar() error {
 	importPPKAction2.Triggered().Attach(kp.onImportPPK)
 	contextMenu.Actions().Add(importPPKAction2)
 
+	kp.toggleAction = walk.NewAction()
+	kp.toggleAction.SetText("&Disable key")
+	kp.toggleAction.Triggered().Attach(kp.onToggleDisabled)
+	contextMenu.Actions().Add(kp.toggleAction)
+	kp.listView.SelectedIndexesChanged().Attach(kp.updateToggleAction)
+
 	renameAction := walk.NewAction()
 	renameAction.SetText("&Rename…	F2")
 	renameAction.SetShortcut(walk.Shortcut{Key: walk.KeyF2})
@@ -319,6 +326,26 @@ func (kp *KeysPage) onCreateWebAuthNKey() {
 
 			kp.listView.Load(false)
 		}()
+	}
+}
+
+func (kp *KeysPage) onToggleDisabled() {
+	if k := kp.listView.CurrentKey(); k != nil {
+		toggleKeyDisabled(kp.Form(), kp.keyManager, k)
+	}
+}
+
+// updateToggleAction keeps the text of the Disable/Enable menu item in line with the key.
+func (kp *KeysPage) updateToggleAction() {
+	if kp.toggleAction == nil {
+		return
+	}
+	k := kp.listView.CurrentKey()
+	kp.toggleAction.SetEnabled(k != nil)
+	if k != nil && k.Disabled() {
+		kp.toggleAction.SetText("&Enable key")
+	} else {
+		kp.toggleAction.SetText("&Disable key")
 	}
 }
 

@@ -31,6 +31,7 @@ var (
 	ErrConfirmDenied      = errors.New("signature refused by the user")
 	ErrConfirmTimeout     = errors.New("confirmation request timed out")
 	ErrConfirmUnavailable = errors.New("confirmation window not available")
+	ErrKeyDisabled        = errors.New("the key is disabled")
 )
 
 // ConnInfo describes where a request comes from.
@@ -200,6 +201,9 @@ func (km *KeyManager) SetConfirmRequestTimeout(seconds int) {
 // is shown at a time: concurrent requests wait their turn, and a validity period granted
 // meanwhile covers them.
 func (km *KeyManager) authorize(k *Key, info ConnInfo) error {
+	if k.Disabled() {
+		return ErrKeyDisabled // checked first, for every mode
+	}
 	if k.Mode() != ModeConfirm {
 		return nil
 	}
@@ -264,4 +268,25 @@ func processImageName(pid uint32) string {
 		return ""
 	}
 	return syscall.UTF16ToString(buf[:size])
+}
+
+// Disabled reports whether the key is switched off.
+func (k *Key) Disabled() bool { return k.config != nil && k.config.Disabled }
+
+// SetKeyDisabled switches a key off or on and saves the configuration. Disabling also
+// revokes a confirmation that is still valid, so enabling the key later asks again.
+func (km *KeyManager) SetKeyDisabled(k *Key, disabled bool) error {
+	if k.config == nil {
+		return fmt.Errorf("key without configuration")
+	}
+	old := k.config.Disabled
+	k.config.Disabled = disabled
+	if disabled {
+		km.RevokeConfirmation(k)
+	}
+	if err := km.SaveConfig(); err != nil {
+		k.config.Disabled = old
+		return err
+	}
+	return nil
 }

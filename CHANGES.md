@@ -30,6 +30,12 @@ Existing keys **do not change**: without the `mode` field, a key without a PIN i
 - Visible: in the list (🔒 confirmation required, 🔓 with the time left), on the key page ("Allowed for another 0:18") and in the tray icon tooltip.
 - Default 0 = ask on every signature. Maximum 3600 s. A long validity means that, for that time, whoever controls the server can use the key without further prompts: for `sudo` a short value is better.
 
+## Disable / enable a key
+Key page: "State" line with a **Disable / Enable** button (disabling asks first); the same is in the right-click menu. A disabled key is not offered to any program, and refuses to sign in every mode, even with a confirmation that was still valid (disabling revokes it). In the list it is shown grey with a no-entry sign. The flag is saved in `config.json` as `"disabled": true` (absent = enabled, so old files behave as before). Tests: `keyman/disable_test.go`.
+
+## Confirmation window
+The key name is shown big, centered on a dark banner, so it is the first thing you see; the other details are smaller below it.
+
 ## Key order
 The key list is sorted alphabetically (case-insensitive). Before, the order changed at every start.
 

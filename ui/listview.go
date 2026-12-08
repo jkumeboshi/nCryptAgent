@@ -102,6 +102,9 @@ func (tv *ListView) StyleCell(style *walk.CellStyle) {
 		return
 	}
 	key := tv.model.keys[row]
+	if key.Disabled() {
+		style.TextColor = walk.RGB(150, 150, 150) // disabled keys are grey
+	}
 	var icon *walk.Icon
 	var err error
 

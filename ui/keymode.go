@@ -34,11 +34,45 @@ type keyModeView struct {
 
 	status       *walk.LineEdit
 	revokeButton *walk.PushButton
+
+	stateText *walk.LineEdit
+	toggleKey *walk.PushButton
 }
 
 func newKeyModeView(parent walk.Container, km *keyman.KeyManager, disposables *walk.Disposables) ([]widgetLine2, error) {
 	var err error
 	v := &keyModeView{km: km}
+
+	// Line 0: enabled / disabled.
+	label0, err := walk.NewTextLabel(parent)
+	if err != nil {
+		return nil, err
+	}
+	disposables.Add(label0)
+	label0.SetText("State:")
+	label0.SetTextAlignment(walk.AlignHFarVNear)
+
+	row0, err := walk.NewComposite(parent)
+	if err != nil {
+		return nil, err
+	}
+	disposables.Add(row0)
+	l0 := walk.NewHBoxLayout()
+	l0.SetMargins(walk.Margins{})
+	row0.SetLayout(l0)
+	if v.stateText, err = walk.NewLineEdit(row0); err != nil {
+		return nil, err
+	}
+	win.SetWindowLong(v.stateText.Handle(), win.GWL_EXSTYLE, win.GetWindowLong(v.stateText.Handle(), win.GWL_EXSTYLE)&^win.WS_EX_CLIENTEDGE)
+	v.stateText.SetMinMaxSize(walk.Size{Width: 200}, walk.Size{Width: 200})
+	v.stateText.SetReadOnly(true)
+	v.stateText.SetBackground(walk.NullBrush())
+	v.stateText.FocusedChanged().Attach(func() { v.stateText.SetTextSelection(0, 0) })
+	if v.toggleKey, err = walk.NewPushButton(row0); err != nil {
+		return nil, err
+	}
+	v.toggleKey.SetMinMaxSize(walk.Size{Width: 100}, walk.Size{Width: 100})
+	v.toggleKey.Clicked().Attach(v.onToggle)
 
 	// Line 1: mode, validity, save.
 	label1, err := walk.NewTextLabel(parent)
@@ -118,7 +152,7 @@ func newKeyModeView(parent walk.Container, km *keyman.KeyManager, disposables *w
 	v.revokeButton.Clicked().Attach(v.onRevoke)
 
 	currentModeView = v
-	return []widgetLine2{{label1, row1}, {label2, row2}}, nil
+	return []widgetLine2{{label0, row0}, {label1, row1}, {label2, row2}}, nil
 }
 
 // widgetLine2 is a (label, control) pair.
@@ -202,14 +236,65 @@ func (v *keyModeView) onRevoke() {
 	}
 }
 
+func (v *keyModeView) onToggle() {
+	if v.key == nil {
+		return
+	}
+	toggleKeyDisabled(v.combo.Form(), v.km, v.key)
+}
+
+// toggleKeyDisabled enables a disabled key or (after asking) disables an enabled one.
+func toggleKeyDisabled(owner walk.Form, km *keyman.KeyManager, k *keyman.Key) {
+	disable := !k.Disabled()
+	if disable {
+		if walk.MsgBox(owner, "Disable key",
+			fmt.Sprintf("Disable key %q?"+crlf+crlf+"It will not be offered to any program and cannot sign until you enable it again. A confirmation that is still valid is revoked.", k.Name),
+			walk.MsgBoxYesNo|walk.MsgBoxIconQuestion) != walk.DlgCmdYes {
+			return
+		}
+	}
+	if err := km.SetKeyDisabled(k, disable); err != nil {
+		showError(err, owner)
+		return
+	}
+	if currentModeView != nil {
+		currentModeView.refresh()
+	}
+	if kp := currentKeysPage; kp != nil {
+		kp.listView.refreshLabels()
+		kp.updateToggleAction()
+	}
+}
+
 // refresh updates the status line and the revoke button; called every second.
 func (v *keyModeView) refresh() {
 	if v.key == nil {
 		return
 	}
+	disabled := v.key.Disabled()
+	st, btn := "Enabled", "Disable"
+	if disabled {
+		st, btn = "DISABLED - not offered, cannot sign", "Enable"
+	}
+	if v.stateText.Text() != st {
+		v.stateText.SetText(st)
+		v.stateText.SetTextColor(map[bool]walk.Color{true: warnColor, false: okColor}[disabled])
+	}
+	if v.toggleKey.Text() != btn {
+		v.toggleKey.SetText(btn)
+	}
+	v.combo.SetEnabled(!disabled)
+	v.saveButton.SetEnabled(!disabled)
+	if disabled {
+		v.validity.SetEnabled(false)
+	} else {
+		v.onModeChanged()
+	}
 	var text string
 	revoke := false
 	switch {
+	case disabled:
+		text = "Key is disabled"
 	case v.key.Mode() != keyman.ModeConfirm:
 		text = "No confirmation required"
 	case v.key.ConfirmRemaining() > 0:
@@ -239,6 +324,9 @@ func formatRemaining(d time.Duration) string {
 // keyListLabel is the text of a key in the list: 🔒 confirmation required, 🔓 confirmation
 // currently valid (with the time left).
 func keyListLabel(k *keyman.Key) string {
+	if k.Disabled() {
+		return "🚫 " + k.Name // grey + no-entry sign: the key is switched off
+	}
 	if k.Mode() != keyman.ModeConfirm {
 		return k.Name
 	}

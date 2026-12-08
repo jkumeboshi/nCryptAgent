@@ -26,6 +26,9 @@ func (kma *KeyManagerAgent) List() ([]*agent.Key, error) {
 
 	var ids []*agent.Key
 	for _, k := range kma.km.KeysList() {
+		if k.Disabled() {
+			continue // a disabled key is not offered at all
+		}
 		if k.SSHPublicKey != nil {
 			pub := *k.SSHPublicKey
 			ids = append(ids, &agent.Key{
@@ -104,6 +107,8 @@ func (kma *KeyManagerAgent) signWithFlags(info ConnInfo, key ssh.PublicKey, data
 				switch err {
 				case ErrConfirmTimeout:
 					kma.notifyConfirm("Signature expired", fmt.Sprintf("No answer: signature with key '%s' not made", k.Name), 100)
+				case ErrKeyDisabled:
+					kma.notifyConfirm("Key disabled", fmt.Sprintf("Key '%s' is disabled: signature not made", k.Name), 100)
 				case ErrConfirmDenied:
 					kma.notifyConfirm("Signature denied", fmt.Sprintf("Signature with key '%s' denied", k.Name), 100)
 				default:

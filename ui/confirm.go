@@ -141,7 +141,6 @@ func runConfirmDialog(mkw *ManageKeysWindow, req keyman.ConfirmRequest) keyman.C
 	}
 
 	rows := []Widget{
-		Label{Text: "Key:"}, Label{Text: req.KeyName},
 		Label{Text: "Fingerprint:"}, LineEdit{Text: req.Fingerprint, ReadOnly: true},
 		Label{Text: "Time:"}, Label{Text: req.Time.Format("15:04:05")},
 		Label{Text: "Source:"}, Label{Text: source},
@@ -166,7 +165,22 @@ func runConfirmDialog(mkw *ManageKeysWindow, req keyman.ConfirmRequest) keyman.C
 		DefaultButton: defaultBtn, // Enter: deny, or allow once if the user enabled it
 		CancelButton:  &denyBtn,   // Esc = refuse
 		Children: []Widget{
-			Label{Text: "A program is asking to sign with this key.", Font: Font{PointSize: 10, Bold: true}},
+			Label{Text: "A program is asking to sign with this key:", Font: Font{PointSize: 10}},
+			// The key name is what the user must notice: big, on a dark banner.
+			Composite{
+				Background: SolidColorBrush{Color: walk.RGB(31, 58, 95)},
+				Layout:     VBox{Margins: Margins{Left: 12, Top: 14, Right: 12, Bottom: 14}},
+				Children: []Widget{
+					Label{
+						Text:          req.KeyName,
+						TextColor:     walk.RGB(255, 255, 255),
+						Font:          Font{Family: "Segoe UI", PointSize: keyNameFontSize(req.KeyName), Bold: true},
+						TextAlignment: AlignCenter,
+						EllipsisMode:  EllipsisEnd,
+						MinSize:       Size{Width: 480},
+					},
+				},
+			},
 			Composite{Layout: Grid{Columns: 2}, Children: rows},
 			Label{Text: validityText, MinSize: Size{Width: 480}},
 			Label{AssignTo: &countdown},
@@ -445,4 +459,19 @@ func centerOnActiveMonitor(hwnd, ref win.HWND) {
 	x := mi.RcWork.Left + (mi.RcWork.Right-mi.RcWork.Left-w)/2
 	y := mi.RcWork.Top + (mi.RcWork.Bottom-mi.RcWork.Top-h)/2
 	win.SetWindowPos(hwnd, 0, x, y, 0, 0, win.SWP_NOSIZE|win.SWP_NOZORDER|win.SWP_NOACTIVATE)
+}
+
+// keyNameFontSize makes the key name as large as the window allows: short names are huge,
+// long ones are scaled down.
+func keyNameFontSize(name string) int {
+	switch n := len([]rune(name)); {
+	case n <= 14:
+		return 30
+	case n <= 22:
+		return 22
+	case n <= 34:
+		return 16
+	default:
+		return 12
+	}
 }
