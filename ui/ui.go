@@ -178,6 +178,7 @@ func raise(hwnd win.HWND) {
 		win.ShowWindow(hwnd, win.SW_RESTORE)
 	}
 
+	ensureVisible(hwnd)
 	win.SetActiveWindow(hwnd)
 	win.SetWindowPos(hwnd, win.HWND_TOPMOST, 0, 0, 0, 0, win.SWP_NOMOVE|win.SWP_NOSIZE|win.SWP_SHOWWINDOW)
 	win.SetForegroundWindow(hwnd)

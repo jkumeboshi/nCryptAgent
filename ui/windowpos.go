@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"unsafe"
 
 	"github.com/lxn/win"
 )
@@ -28,9 +29,10 @@ func restoreWindowPos(hwnd win.HWND) {
 	if path := windowPosPath(); path != "" {
 		var p windowPos
 		if data, err := os.ReadFile(path); err == nil && json.Unmarshal(data, &p) == nil && p.W >= 300 && p.H >= 200 {
-			// the middle of the title bar must be visible on some monitor
-			if pointOnMonitor(p.X+p.W/2, p.Y+15) {
+			// the title bar must still be reachable on some monitor
+			if pointOnMonitor(p.X+p.W/2, p.Y+15) || pointOnMonitor(p.X+20, p.Y+15) || pointOnMonitor(p.X+p.W-20, p.Y+15) {
 				win.SetWindowPos(hwnd, 0, p.X, p.Y, p.W, p.H, win.SWP_NOZORDER|win.SWP_NOACTIVATE)
+				ensureVisible(hwnd)
 				return
 			}
 		}
@@ -59,4 +61,46 @@ func saveWindowPos(hwnd win.HWND) {
 		return
 	}
 	os.WriteFile(path, data, 0600)
+}
+
+// ensureVisible moves (and if needed shrinks) the window so that it lies completely inside
+// the work area of the monitor it is mostly on. Called when the window is shown, so that a
+// window left at the edge of the screen comes back fully visible.
+func ensureVisible(hwnd win.HWND) {
+	if hwnd == 0 || win.IsIconic(hwnd) || win.IsZoomed(hwnd) {
+		return
+	}
+	mon := win.MonitorFromWindow(hwnd, win.MONITOR_DEFAULTTONEAREST)
+	var mi win.MONITORINFO
+	mi.CbSize = uint32(unsafe.Sizeof(mi))
+	var r win.RECT
+	if mon == 0 || !win.GetMonitorInfo(mon, &mi) || !win.GetWindowRect(hwnd, &r) {
+		return
+	}
+	wa := mi.RcWork
+	w, h := r.Right-r.Left, r.Bottom-r.Top
+	if w > wa.Right-wa.Left {
+		w = wa.Right - wa.Left
+	}
+	if h > wa.Bottom-wa.Top {
+		h = wa.Bottom - wa.Top
+	}
+	x, y := r.Left, r.Top
+	if x < wa.Left {
+		x = wa.Left
+	}
+	if y < wa.Top {
+		y = wa.Top
+	}
+	if x+w > wa.Right {
+		x = wa.Right - w
+	}
+	if y+h > wa.Bottom {
+		y = wa.Bottom - h
+	}
+	if x == r.Left && y == r.Top && w == r.Right-r.Left && h == r.Bottom-r.Top {
+		return
+	}
+	win.SetWindowPos(hwnd, 0, x, y, w, h, win.SWP_NOZORDER|win.SWP_NOACTIVATE)
+	saveWindowPos(hwnd)
 }

@@ -90,6 +90,7 @@ func NewManageKeysWindow(keyManager *keyman.KeyManager) (*ManageKeysWindow, erro
 	})
 	mkw.VisibleChanged().Attach(func() {
 		if mkw.Visible() {
+			ensureVisible(mkw.Handle())
 			win.SetForegroundWindow(mkw.Handle())
 			win.BringWindowToTop(mkw.Handle())
 		}
@@ -170,6 +171,7 @@ func (mkw *ManageKeysWindow) WndProc(hwnd win.HWND, msg uint32, wParam, lParam u
 		} else {
 			win.ShowWindow(hwnd, win.SW_SHOW)
 		}
+		ensureVisible(hwnd)
 		forceForeground(hwnd, false)
 		return 0
 	case win.WM_SYSCOMMAND:
