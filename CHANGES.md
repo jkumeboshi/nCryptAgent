@@ -30,6 +30,9 @@ Existing keys **do not change**: without the `mode` field, a key without a PIN i
 - Visible: in the list (🔒 confirmation required, 🔓 with the time left), on the key page ("Allowed for another 0:18") and in the tray icon tooltip.
 - Default 0 = ask on every signature. Maximum 3600 s. A long validity means that, for that time, whoever controls the server can use the key without further prompts: for `sudo` a short value is better.
 
+## Config tab
+Redesigned: sections (General, Confirmation, Connections, Setup scripts) with short hints, a Copy button for the setup scripts, and a Save bar that is always visible at the bottom. Save and Revert are enabled only when something changed ("Unsaved changes" / "Saved"); invalid numbers are rejected with a message.
+
 ## Single instance
 Only one instance runs. Starting the program again does nothing except showing the window of the running one.
 
