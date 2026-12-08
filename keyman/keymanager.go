@@ -28,6 +28,7 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -1287,6 +1288,15 @@ func (km *KeyManager) KeysList() []*Key {
 	for _, k := range km.Keys {
 		keys = append(keys, k)
 	}
+
+	// alphabetical, case-insensitive (map order is random)
+	sort.Slice(keys, func(i, j int) bool {
+		a, b := strings.ToLower(keys[i].Name), strings.ToLower(keys[j].Name)
+		if a != b {
+			return a < b
+		}
+		return keys[i].Name < keys[j].Name
+	})
 
 	return keys
 }

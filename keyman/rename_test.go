@@ -32,3 +32,19 @@ func TestRenameKey(t *testing.T) {
 		t.Fatal("same name should be a no-op")
 	}
 }
+
+func TestKeysListIsAlphabetical(t *testing.T) {
+	km := &KeyManager{config: &KeyManagerConfig{}, Keys: map[string]*Key{}}
+	for _, n := range []string{"zeta", "Beta", "alpha", "bit4id", "Alpha2"} {
+		km.Keys[n] = &Key{Name: n, config: &KeyConfig{Name: n}}
+	}
+	want := []string{"alpha", "Alpha2", "Beta", "bit4id", "zeta"}
+	for run := 0; run < 20; run++ {
+		got := km.KeysList()
+		for i, k := range got {
+			if k.Name != want[i] {
+				t.Fatalf("run %d: position %d is %s, want %s", run, i, k.Name, want[i])
+			}
+		}
+	}
+}

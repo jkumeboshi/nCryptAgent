@@ -160,11 +160,7 @@ func (tv *ListView) StyleCell(style *walk.CellStyle) {
 
 func (tv *ListView) Load(asyncUI bool) {
 
-	keys := make([]*keyman.Key, 0, len(tv.keyManager.Keys))
-
-	for _, k := range tv.keyManager.Keys {
-		keys = append(keys, k)
-	}
+	keys := tv.keyManager.KeysList() // alphabetical
 
 	doUI := func() {
 		tv.model.keys = keys
