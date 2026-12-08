@@ -26,6 +26,8 @@ var (
 	procFlashWindowEx       = user32.NewProc("FlashWindowEx")
 	procAllowSetForeground  = user32.NewProc("AllowSetForegroundWindow")
 	procIsWindow            = user32.NewProc("IsWindow")
+	procKeybdEvent          = user32.NewProc("keybd_event")
+	procSwitchToThisWindow  = user32.NewProc("SwitchToThisWindow")
 	confirmDialogInProgress int32
 )
 
@@ -128,10 +130,11 @@ func runConfirmDialog(mkw *ManageKeysWindow, req keyman.ConfirmRequest) keyman.C
 		source = "sconosciuta"
 	}
 
-	timedText := ""
+	timedText, timedButtonText := "", ""
 	validityText := "\"Consenti una volta\" vale solo per questa richiesta."
 	if req.Validity > 0 {
 		timedText = "Consenti per " + formatDuration(req.Validity)
+		timedButtonText = "Consenti &per " + formatDuration(req.Validity) // Alt+P
 		validityText = fmt.Sprintf("\"Consenti una volta\" vale solo per questa richiesta. \"%s\" permette altre firme con questa chiave, senza chiedere di nuovo, per %s.", timedText, formatDuration(req.Validity))
 	}
 
@@ -164,7 +167,7 @@ func runConfirmDialog(mkw *ManageKeysWindow, req keyman.ConfirmRequest) keyman.C
 					HSpacer{},
 					PushButton{
 						AssignTo: &allowBtn,
-						Text:     "Consenti una volta",
+						Text:     "Consenti &una volta",
 						Enabled:  false,
 						OnClicked: func() {
 							result = keyman.ConfirmAllow
@@ -173,7 +176,7 @@ func runConfirmDialog(mkw *ManageKeysWindow, req keyman.ConfirmRequest) keyman.C
 					},
 					PushButton{
 						AssignTo: &allowTimedBtn,
-						Text:     timedText,
+						Text:     timedButtonText,
 						Enabled:  false,
 						Visible:  req.Validity > 0,
 						OnClicked: func() {
@@ -183,7 +186,7 @@ func runConfirmDialog(mkw *ManageKeysWindow, req keyman.ConfirmRequest) keyman.C
 					},
 					PushButton{
 						AssignTo: &denyBtn,
-						Text:     "Rifiuta",
+						Text:     "Ri&fiuta",
 						OnClicked: func() {
 							result = keyman.ConfirmDeny
 							dlg.Close(walk.DlgCmdCancel)
@@ -202,14 +205,18 @@ func runConfirmDialog(mkw *ManageKeysWindow, req keyman.ConfirmRequest) keyman.C
 	win.SetWindowLong(dlg.Handle(), win.GWL_EXSTYLE, win.GetWindowLong(dlg.Handle(), win.GWL_EXSTYLE)|win.WS_EX_TOPMOST)
 	dlg.Starting().Attach(func() {
 		forceForeground(dlg.Handle(), true)
-		denyBtn.SetFocus() // Enter must never allow
 	})
 
 	done := make(chan struct{})
 	deadline := time.Now().Add(req.Timeout)
 	timedOut := false
 
+	started := time.Now()
 	update := func() {
+		// Windows sometimes refuses the first attempt: retry during the first seconds.
+		if since := time.Since(started); since > 300*time.Millisecond && since < 3*time.Second && win.GetForegroundWindow() != dlg.Handle() {
+			forceForeground(dlg.Handle(), true)
+		}
 		if req.Timeout <= 0 {
 			countdown.SetText("")
 			return
@@ -315,6 +322,18 @@ func forceForeground(hwnd win.HWND, topmost bool) {
 	}
 	win.BringWindowToTop(hwnd)
 	win.SetForegroundWindow(hwnd)
+
+	if win.GetForegroundWindow() != hwnd {
+		// A synthetic Alt press makes Windows accept the foreground change from a
+		// background process.
+		const vkMenu, keyEventKeyUp = 0x12, 0x2
+		procKeybdEvent.Call(vkMenu, 0, 0, 0)
+		procKeybdEvent.Call(vkMenu, 0, keyEventKeyUp, 0)
+		win.SetForegroundWindow(hwnd)
+	}
+	if win.GetForegroundWindow() != hwnd {
+		procSwitchToThisWindow.Call(uintptr(hwnd), 1)
+	}
 
 	if win.GetForegroundWindow() != hwnd {
 		const flashwAll, flashwTimerNoFG = 3, 12
